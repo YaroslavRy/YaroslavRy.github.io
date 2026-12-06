@@ -1,0 +1,34 @@
+{
+ "vertices": 17821,
+ "faces": 35324,
+ "rank": 64,
+ "identity_dim": 253,
+ "expression_dim": 383,
+ "units": "metres",
+ "files": [
+  "ex_mix.f32",
+  "ex_modes.i8",
+  "ex_scales.f32",
+  "faces.u2",
+  "id_mix.f32",
+  "id_modes.i8",
+  "id_scales.f32",
+  "template.f32"
+ ],
+ "report": {
+  "id": {
+   "k": 253,
+   "rank": 64,
+   "mean_mm": 0.526,
+   "p95_mm": 1.31,
+   "bytes": 3486656
+  },
+  "ex": {
+   "k": 383,
+   "rank": 64,
+   "mean_mm": 0.202,
+   "p95_mm": 0.817,
+   "bytes": 3519936
+  }
+ }
+}
