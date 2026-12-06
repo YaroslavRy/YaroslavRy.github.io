@@ -184,7 +184,6 @@ main.with-toc > :not(.toc) { grid-column: 2; min-width: 0; }
   <li><a href="#s2">02 · scale</a></li>
   <li><a href="#s3">03 · rotation</a></li>
   <li><a href="#s4">04 · magnitude</a></li>
-  <li><a href="#conv">aside · kernels</a></li>
   <li><a href="#s5">05 · match</a></li>
   <li><a href="#limits">limits</a></li>
 </ol></nav>
@@ -222,6 +221,27 @@ main.with-toc > :not(.toc) { grid-column: 2; min-width: 0; }
       <span class="readout" id="aRead"></span>
     </div>
     <figcaption><b>Animation.</b> Each grid cell is filled by sampling the object at one point of the plane. The probe steps through the rows (rings) and the columns (rays) for the current transform.</figcaption>
+  </figure>
+  <p>The same filling idea works for any small rule. Here a 3×3 kernel slides over the grid, and each output cell is the weighted sum of its neighbours:</p>
+  <figure class="project-stage" id="animB">
+    <div class="fig-scene">
+      <canvas id="cConvIn" width="320" height="200" aria-label="Input grid with the kernel window"></canvas>
+      <div class="kernel-box"><div class="label">kernel</div><table class="kern" id="kTab"></table></div>
+      <canvas id="cConvOut" width="320" height="200" aria-label="Output grid being filled"></canvas>
+    </div>
+    <div class="anim-bar">
+      <select id="kSel" aria-label="Kernel">
+        <option value="edge">edge detect</option>
+        <option value="sobel">vertical edges (Sobel)</option>
+        <option value="blur">blur</option>
+        <option value="sharp">sharpen</option>
+      </select>
+      <button class="btn" id="bPlay">play</button>
+      <button class="btn" id="bStep">step</button>
+      <button class="btn" id="bReset">reset</button>
+      <span class="readout" id="bRead"></span>
+    </div>
+    <figcaption><b>Animation.</b> The input is the log-polar picture for the current controls. The outlined 3×3 window moves across it, and the sum for that window is written to the output at the same position. Columns wrap around (a full turn), and rows outside the grid count as zero.</figcaption>
   </figure>
   <details class="code-hint"><summary>code</summary>
 <pre>const r = Math.exp(LMIN + i * DL);      // row i  → log r
@@ -309,32 +329,7 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
   </details>
 </section>
 
-<section class="step" id="conv" data-uses="shape scale rotate">
-  <span class="step-num">aside · kernels</span>
-  <h2>How a kernel fills a grid</h2>
-  <p>Convolution is close to sampling, except that each output cell is a weighted sum of its neighbours. A small kernel slides over the input. At each position it multiplies the window by its weights and adds the products. That sum becomes one value of the output.</p>
-  <div class="eq">\[\operatorname{out}(i,j)=\sum_{a=-1}^{1}\sum_{b=-1}^{1} K(a,b)\,\operatorname{in}(i+a,\;j+b)\]</div>
-  <figure class="project-stage" id="animB">
-    <div class="fig-scene">
-      <canvas id="cConvIn" width="320" height="200" aria-label="Input grid with the kernel window"></canvas>
-      <div class="kernel-box"><div class="label">kernel</div><table class="kern" id="kTab"></table></div>
-      <canvas id="cConvOut" width="320" height="200" aria-label="Output grid being filled"></canvas>
-    </div>
-    <div class="anim-bar">
-      <select id="kSel" aria-label="Kernel">
-        <option value="edge">edge detect</option>
-        <option value="sobel">vertical edges (Sobel)</option>
-        <option value="blur">blur</option>
-        <option value="sharp">sharpen</option>
-      </select>
-      <button class="btn" id="bPlay">play</button>
-      <button class="btn" id="bStep">step</button>
-      <button class="btn" id="bReset">reset</button>
-      <span class="readout" id="bRead"></span>
-    </div>
-    <figcaption><b>Animation.</b> The input is the log-polar picture for the current controls. The outlined 3×3 window moves across it, and the sum for that window is written to the output at the same position. Columns wrap around (a full turn), and rows outside the grid count as zero.</figcaption>
-  </figure>
-</section>
+
 
 <section class="step" id="s5" data-uses="shape scale rotate">
   <span class="step-num">step 05 · match</span>
