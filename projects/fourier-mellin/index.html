@@ -156,7 +156,7 @@ table.cand td.best { color: var(--accent); }
       <span class="arr">→</span>
       <canvas id="cLP1" width="480" height="300" aria-label="Object on the log-polar grid"></canvas>
     </div>
-    <figcaption><b>Figure 1.</b> Left: the object in the plane, with rings and rays drawn at regular steps. Right: the same object on the log-polar grid. This figure shows the identity transform, so it does not change with the controls.</figcaption>
+    <figcaption><b>Figure 1.</b> Left: the object in the plane, with rings and rays drawn at regular steps. Right: the same object on the log-polar grid. It follows both controls; the faint orange outline is the untransformed reference.</figcaption>
   </figure>
   <details class="code-hint"><summary>code</summary>
 <pre>const r = Math.exp(LMIN + i * DL);      // row i  → log r
@@ -422,8 +422,8 @@ function drawCorr(c, k) {
 function update() {
   const { sh, m, k } = st;
   const cur = lp(sh, m, k), ref = lp(sh, 0, 0);
-  drawPlane('cPlane1', 0, 0);
-  drawLP('cLP1', lp(sh, 0, 0), lp(sh, 0, 0));
+  drawPlane('cPlane1', m, k);
+  drawLP('cLP1', cur, ref);
   drawPlane('cPlane2', m, 0);
   drawLP('cLP2', lp(sh, m, 0), ref);
   drawPlane('cPlane3', 0, k);
