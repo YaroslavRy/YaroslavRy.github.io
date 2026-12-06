@@ -75,6 +75,16 @@ document.addEventListener('DOMContentLoaded', function () {
 @keyframes figure-pulse { 0% { box-shadow: 0 0 0 0 rgba(194, 75, 134, 0.7); } 100% { box-shadow: 0 0 0 16px rgba(194, 75, 134, 0); } }
 figure.project-stage.pulse { animation: figure-pulse 0.9s ease-out; }
 
+/* animations */
+.anim-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 var(--space-3) var(--space-2); }
+.anim-bar select { font-family: var(--font-mono); font-size: 0.8rem; background: var(--bg-deep); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem; }
+.anim-bar .btn { padding: 0.35rem 0.7rem; font-size: 0.72rem; }
+.anim-bar .readout { padding: 0; }
+.kernel-box { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); text-align: center; }
+.kernel-box .label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 6px; }
+table.kern { border-collapse: collapse; margin: 0 auto; }
+table.kern td { border: 1px solid var(--line); padding: 4px 8px; color: var(--text); text-align: center; }
+
 /* hinted code, toggled */
 .code-hint { margin-top: var(--space-2); }
 .code-hint summary { cursor: pointer; list-style: none; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-faint); display: inline-block; }
@@ -165,6 +175,20 @@ table.cand td.best { color: var(--accent); }
     </div>
     <figcaption><b>Figure 1.</b> Left: the object in the plane, with rings and rays drawn at regular steps. Right: the same object on the log-polar grid. It follows both controls; the faint orange outline is the untransformed reference.</figcaption>
   </figure>
+  <figure class="project-stage" id="animA">
+    <div class="fig-scene">
+      <canvas id="cPlaneA" width="200" height="200" aria-label="Probe point on the plane"></canvas>
+      <span class="arr">→</span>
+      <canvas id="cLPA" width="480" height="300" aria-label="Grid filling one cell at a time"></canvas>
+    </div>
+    <div class="anim-bar">
+      <button class="btn" id="aPlay">play</button>
+      <button class="btn" id="aStep">step</button>
+      <button class="btn" id="aReset">reset</button>
+      <span class="readout" id="aRead"></span>
+    </div>
+    <figcaption><b>Animation.</b> Each grid cell is filled by sampling the object at one point of the plane. The probe steps through the rows (rings) and the columns (rays) for the current transform.</figcaption>
+  </figure>
   <details class="code-hint"><summary>code</summary>
 <pre>const r = Math.exp(LMIN + i * DL);      // row i  → log r
 const t = TAU * j / C;                   // col j  → angle
@@ -248,6 +272,33 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
   <details class="code-hint"><summary>code</summary>
 <pre>const M = magnitude(fft2(A));           // cyclic slides cancel out of |F|</pre>
   </details>
+</section>
+
+<section class="step" id="conv" data-uses="shape scale rotate">
+  <span class="step-num">aside · kernels</span>
+  <h2>How a kernel fills a grid</h2>
+  <p>Convolution is close to sampling, except that each output cell is a weighted sum of its neighbours. A small kernel slides over the input. At each position it multiplies the window by its weights and adds the products. That sum becomes one value of the output.</p>
+  <div class="eq">\[\operatorname{out}(i,j)=\sum_{a=-1}^{1}\sum_{b=-1}^{1} K(a,b)\,\operatorname{in}(i+a,\;j+b)\]</div>
+  <figure class="project-stage" id="animB">
+    <div class="fig-scene">
+      <canvas id="cConvIn" width="320" height="200" aria-label="Input grid with the kernel window"></canvas>
+      <div class="kernel-box"><div class="label">kernel</div><table class="kern" id="kTab"></table></div>
+      <canvas id="cConvOut" width="320" height="200" aria-label="Output grid being filled"></canvas>
+    </div>
+    <div class="anim-bar">
+      <select id="kSel" aria-label="Kernel">
+        <option value="edge">edge detect</option>
+        <option value="sobel">vertical edges (Sobel)</option>
+        <option value="blur">blur</option>
+        <option value="sharp">sharpen</option>
+      </select>
+      <button class="btn" id="bPlay">play</button>
+      <button class="btn" id="bStep">step</button>
+      <button class="btn" id="bReset">reset</button>
+      <span class="readout" id="bRead"></span>
+    </div>
+    <figcaption><b>Animation.</b> The input is the log-polar picture for the current controls. The outlined 3×3 window moves across it, and the sum for that window is written to the output at the same position. Columns wrap around (a full turn), and rows outside the grid count as zero.</figcaption>
+  </figure>
 </section>
 
 <section class="step" id="s5" data-uses="shape scale rotate">
@@ -437,6 +488,7 @@ function update() {
   drawLP('cLP3', lp(sh, 0, k), ref);
 
   cacheBase(); refreshOverlays(); setInfo();
+  lastCur = cur; drawAnimA(); drawB();
 
   const Mc = fft2(cur), Mr = fft2(ref), maxL = Math.log1p(Math.max(...Mr));
   paint(document.getElementById('cMagC'), C, R, (y, x) => { const yy = (y + R / 2) % R, xx = (x + C / 2) % C; return heat(Math.log1p(Mc[yy * C + xx]) / maxL); });
@@ -569,6 +621,104 @@ codeAll.onclick = () => {
   codeAll.setAttribute('aria-pressed', open);
   codeAll.textContent = open ? 'hide all code' : 'show all code';
 };
+
+/* ---------- animations: sampling the grid, and a kernel sliding over it ---------- */
+let lastCur = null;
+const A_TOTAL = R * C;
+let aT = 0, aPlaying = false;
+
+function drawAnimA() {
+  if (!lastCur) return;
+  drawPlane('cPlaneA', st.m, st.k);
+  const pv = document.getElementById('cPlaneA'), pg = pv.getContext('2d'), W = pv.width, H = pv.height;
+  const i = Math.floor(aT / C), j = aT % C;
+  const r = Math.exp(LMIN + i * DL), th = TAU * j / C;
+  const unit = W / 3.2, cx = W / 2, cy = H / 2;
+  const px = cx + r * Math.cos(th) * unit, py = cy - r * Math.sin(th) * unit;
+  pg.save();
+  pg.strokeStyle = '#C24B86'; pg.fillStyle = '#C24B86'; pg.lineWidth = 2;
+  pg.setLineDash([5, 4]); pg.beginPath(); pg.arc(cx, cy, r * unit, 0, TAU); pg.stroke(); pg.setLineDash([]);
+  pg.beginPath(); pg.moveTo(cx, cy); pg.lineTo(px, py); pg.stroke();
+  pg.beginPath(); pg.arc(px, py, 5, 0, TAU); pg.fill();
+  pg.restore();
+
+  paint(document.getElementById('cLPA'), C, R, (y, x) => {
+    const idx = y * C + x;
+    if (idx > aT) return [30, 24, 40];          // not yet sampled
+    return lastCur[idx] ? [194, 75, 134] : [70, 56, 88];
+  });
+  const lv = document.getElementById('cLPA').getContext('2d'), cw = 480 / C, ch = 300 / R;
+  lv.save(); lv.strokeStyle = '#EDE3EC'; lv.lineWidth = 2; lv.strokeRect(j * cw + 1, i * ch + 1, cw - 2, ch - 2); lv.restore();
+
+  const v = lastCur[aT] ? 1 : 0;
+  document.getElementById('aRead').innerHTML =
+    `row ${i} (r = ${r.toFixed(2)}) · col ${j} (θ = ${(th * 180 / Math.PI).toFixed(1)}°) → plane point is <b>${v ? 'inside' : 'outside'}</b> the object, cell = <b>${v}</b>`;
+}
+
+let bT = 0, bPlaying = false;
+const KERN = {
+  edge:  [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]],
+  sobel: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]],
+  blur:  [[1/16, 2/16, 1/16], [2/16, 4/16, 2/16], [1/16, 2/16, 1/16]],
+  sharp: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]]
+};
+function convolve(inArr, K) {
+  const out = new Float64Array(R * C);
+  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+    let s = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const ii = i + a; if (ii < 0 || ii >= R) continue;   // zero outside the grid
+      const jj = (j + b + C) % C;                           // wrap around in angle
+      s += K[a + 1][b + 1] * inArr[ii * C + jj];
+    }
+    out[i * C + j] = s;
+  }
+  return out;
+}
+function drawB() {
+  if (!lastCur) return;
+  const K = KERN[document.getElementById('kSel').value];
+  const inArr = lastCur, out = convolve(inArr, K);
+  const mn = Math.min(...out), mx = Math.max(...out);
+  document.getElementById('kTab').innerHTML = K.map(row =>
+    `<tr>${row.map(v => `<td>${Number.isInteger(v) ? v : v.toFixed(2)}</td>`).join('')}</tr>`).join('');
+
+  const cvI = document.getElementById('cConvIn'), gI = cvI.getContext('2d');
+  paint(cvI, C, R, (y, x) => inArr[y * C + x] ? [194, 75, 134] : [30, 24, 40]);
+  const i = Math.floor(bT / C), j = bT % C, cw = cvI.width / C, ch = cvI.height / R;
+  gI.save(); gI.strokeStyle = '#EDE3EC'; gI.lineWidth = 2;
+  let sum = 0;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const ii = i + a; if (ii < 0 || ii >= R) continue;
+    const jj = (j + b + C) % C;
+    gI.strokeRect(jj * cw + 1, ii * ch + 1, cw - 2, ch - 2);
+    sum += K[a + 1][b + 1] * inArr[ii * C + jj];
+  }
+  gI.restore();
+
+  const cvO = document.getElementById('cConvOut'), gO = cvO.getContext('2d');
+  paint(cvO, C, R, (y, x) => {
+    const idx = y * C + x;
+    if (idx > bT) return [30, 24, 40];
+    return heat((out[idx] - mn) / (mx - mn + 1e-9));
+  });
+  gO.save(); gO.strokeStyle = '#EDE3EC'; gO.lineWidth = 2; gO.strokeRect(j * cw + 1, i * ch + 1, cw - 2, ch - 2); gO.restore();
+
+  document.getElementById('bRead').innerHTML =
+    `window at row ${i}, col ${j}: Σ K·x = <b>${sum.toFixed(2)}</b> → output cell`;
+}
+
+setInterval(() => {
+  if (aPlaying) { aT = (aT + 16) % A_TOTAL; drawAnimA(); }
+  if (bPlaying) { bT = (bT + 8) % (R * C); drawB(); }
+}, 50);
+document.getElementById('aPlay').onclick = e => { aPlaying = !aPlaying; e.target.textContent = aPlaying ? 'pause' : 'play'; };
+document.getElementById('aStep').onclick = () => { aT = (aT + 1) % A_TOTAL; drawAnimA(); };
+document.getElementById('aReset').onclick = () => { aT = 0; aPlaying = false; document.getElementById('aPlay').textContent = 'play'; drawAnimA(); };
+document.getElementById('bPlay').onclick = e => { bPlaying = !bPlaying; e.target.textContent = bPlaying ? 'pause' : 'play'; };
+document.getElementById('bStep').onclick = () => { bT = (bT + 1) % (R * C); drawB(); };
+document.getElementById('bReset').onclick = () => { bT = 0; bPlaying = false; document.getElementById('bPlay').textContent = 'play'; drawB(); };
+document.getElementById('kSel').onchange = () => drawB();
 
 /* ---------- chapters highlight their controls; controls pulse their figures ---------- */
 const CONTROLS = {
