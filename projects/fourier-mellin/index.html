@@ -41,7 +41,7 @@ document.addEventListener('DOMContentLoaded', function () {
 .project-head h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); }
 .project-head .lede { color: var(--text-muted); max-width: 62ch; margin: 0.5rem 0 0; }
 
-.step { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
+.step { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 .step h2 { font-size: clamp(1.25rem, 2.4vw, 1.6rem); margin-bottom: var(--space-2); }
 .step .step-num { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase; display: block; margin-bottom: 0.4rem; }
 .step p { color: var(--text-muted); max-width: 68ch; margin: 0 0 var(--space-2); }
@@ -103,6 +103,31 @@ table.cand td.best { color: var(--accent); }
 .project-foot { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-faint); padding: var(--space-3) 0 var(--space-4); }
 .refs { font-size: 0.85rem; color: var(--text-muted); max-width: 68ch; }
 .refs p { padding-left: 1.4rem; text-indent: -1.4rem; }
+
+/* compact: more of each block fits on one screen */
+.project-head { padding-top: var(--space-3); }
+.project-head .lede { font-size: 0.92rem; }
+.project-controls { padding: 0.55rem var(--space-3); }
+.step h2 { margin-bottom: var(--space-1); font-size: clamp(1.1rem, 2vw, 1.35rem); }
+.step p { margin-bottom: var(--space-1); font-size: 0.92rem; }
+.eq { margin: var(--space-1) 0; line-height: 1.9; }
+.term-key { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-faint); margin: 0 0 var(--space-1); }
+.fig-scene { padding: var(--space-2); gap: var(--space-1); }
+.project-stage figcaption { padding: var(--space-1) var(--space-2); font-size: 0.72rem; line-height: 1.5; }
+.legend, .readout { padding-bottom: var(--space-1); }
+.project-stage .fig-scene canvas#cPlane1, .project-stage .fig-scene canvas#cPlane2, .project-stage .fig-scene canvas#cPlane3 { width: 210px; }
+.project-stage .fig-scene canvas#cLP1, .project-stage .fig-scene canvas#cLP2, .project-stage .fig-scene canvas#cLP3 { width: min(100%, 400px); }
+.project-stage .fig-scene canvas#cMagC, .project-stage .fig-scene canvas#cMagR { width: min(46%, 300px); }
+
+/* side contents: follows the reader */
+main.with-toc { display: grid; grid-template-columns: 160px minmax(0, 1fr); column-gap: var(--space-4); align-items: start; }
+main.with-toc > .toc { grid-column: 1; grid-row: 1 / span 200; position: sticky; top: 170px; }
+main.with-toc > :not(.toc) { grid-column: 2; min-width: 0; }
+.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.74rem; }
+.toc a { display: block; padding: 0.3rem 0 0.3rem 0.8rem; margin-left: -1px; border-left: 2px solid transparent; color: var(--text-faint); text-decoration: none; }
+.toc a:hover { color: var(--text); }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+@media (max-width: 960px) { main.with-toc { display: block; } .toc { display: none; } }
 </style>
 </head>
 <body>
@@ -153,7 +178,16 @@ table.cand td.best { color: var(--accent); }
   <div class="term-info" id="termInfo" aria-live="polite"></div>
 </div>
 
-<main class="wrap">
+<main class="wrap with-toc">
+<nav class="toc" aria-label="Contents"><ol>
+  <li><a href="#s1">01 · coordinates</a></li>
+  <li><a href="#s2">02 · scale</a></li>
+  <li><a href="#s3">03 · rotation</a></li>
+  <li><a href="#s4">04 · magnitude</a></li>
+  <li><a href="#conv">aside · kernels</a></li>
+  <li><a href="#s5">05 · match</a></li>
+  <li><a href="#limits">limits</a></li>
+</ol></nav>
 
 <section class="step" id="s1" data-uses="shape">
   <span class="step-num">step 01 · coordinates</span>
@@ -217,9 +251,9 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
       <span class="arr">→</span>
       <canvas id="cLP2" width="480" height="300" aria-label="Scaled object on the grid, slid down"></canvas>
     </div>
-    <div class="legend"><span><span class="sw" style="background:#C24B86"></span>current</span><span><span class="sw" style="background:#8676A0"></span>reference, unscaled</span></div>
+    <div class="legend"><span><span class="sw" style="background:#C24B86"></span>current</span><span><span class="sw" style="background:#8676A0"></span>same rotation, unscaled</span></div>
     <div class="readout" id="vS"></div>
-    <figcaption><b>Figure 2.</b> Uses the scale control above; rotation is held at zero. In the plane the object grows and moves outward. On the grid it only moves down.</figcaption>
+    <figcaption><b>Figure 2.</b> Scale only. Both controls apply. The faint outline has the same rotation but no scale, so the gap between the two is the slide along the rows.</figcaption>
   </figure>
   <details class="code-hint"><summary>code</summary>
 <pre>const rowsToSlide = Math.log(s) / DL;   // exact whole rows on this grid</pre>
@@ -235,8 +269,9 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
     \(\mapsto\)
     <span class="term" data-term="theta">\(\theta\)</span>\(+\)<span class="term" data-term="beta">\(\beta\)</span>
     \(\Longrightarrow\)
-    <span class="term" data-term="k">\(k=\dfrac{\beta\,C}{2\pi}\)</span>
+    <span class="term" data-term="k">\(k\)</span>\(=\dfrac{\)<span class="term" data-term="beta">\(\beta\)</span>\(\,\)<span class="term" data-term="C">\(C\)</span>\(}{2\pi}\)
   </div>
+  <p class="term-key">θ: the angle of a point (a ray in the plane, a column on the grid). β: the turn (an arc in the plane). k: the same turn counted in columns (the arrow on the grid).</p>
   <p>Angles are periodic, so the columns wrap around. A column that leaves the right edge re-enters on the left, and a full turn returns the picture to itself.</p>
   <figure class="project-stage">
     <div class="fig-scene">
@@ -244,9 +279,9 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
       <span class="arr">→</span>
       <canvas id="cLP3" width="480" height="300" aria-label="Rotated object on the grid, slid sideways"></canvas>
     </div>
-    <div class="legend"><span><span class="sw" style="background:#C24B86"></span>current</span><span><span class="sw" style="background:#8676A0"></span>reference, unrotated</span></div>
+    <div class="legend"><span><span class="sw" style="background:#C24B86"></span>current</span><span><span class="sw" style="background:#8676A0"></span>same scale, unrotated</span></div>
     <div class="readout" id="vR"></div>
-    <figcaption><b>Figure 3.</b> Uses the rotation control above; scale is held at one. In the plane the object turns. On the grid the same change is a horizontal slide, with wrap-around at the edges.</figcaption>
+    <figcaption><b>Figure 3.</b> Rotation only. Both controls apply. The faint outline has the same scale but no rotation, so the gap between the two is the slide along the columns, with wrap-around at the edges.</figcaption>
   </figure>
   <details class="code-hint"><summary>code</summary>
 <pre>const colsToSlide = beta / (TAU / C);   // wraps around the edge</pre>
@@ -451,11 +486,11 @@ function drawLP(id, cur, ref) {
   paint(document.getElementById(id), C, R, (i, j) => { const q = i * C + j; return colour(cur[q], ref[q], false); });
 }
 /* plane view: object at (m,k); reference at identity; polar grid in the background colour */
-function drawPlane(id, m, k) {
+function drawPlane(id, m, k, rm = 0, rk = 0) {
   const cv = document.getElementById(id), W = cv.width;
   paint(cv, W, W, (py, px) => {
     const x = (px / W) * 3.2 - 1.6, y = 1.6 - (py / W) * 3.2;
-    const a = obj(st.sh, x, y, k, m), b = obj(st.sh, x, y, 0, 0);
+    const a = obj(st.sh, x, y, k, m), b = obj(st.sh, x, y, rk, rm);
     const r = Math.hypot(x, y), th = Math.atan2(y, x), step = Math.PI / 4;
     const ring = Math.abs(r - Math.round(r * 2) / 2) < 0.012;
     const ray = Math.abs(th - Math.round(th / step) * step) * r < 0.012;
@@ -482,10 +517,10 @@ function update() {
   const cur = lp(sh, m, k), ref = lp(sh, 0, 0);
   drawPlane('cPlane1', m, k);
   drawLP('cLP1', cur, ref);
-  drawPlane('cPlane2', m, 0);
-  drawLP('cLP2', lp(sh, m, 0), ref);
-  drawPlane('cPlane3', 0, k);
-  drawLP('cLP3', lp(sh, 0, k), ref);
+  drawPlane('cPlane2', m, k, 0, k);
+  drawLP('cLP2', cur, lp(sh, 0, k));
+  drawPlane('cPlane3', m, k, m, 0);
+  drawLP('cLP3', cur, lp(sh, m, 0));
 
   cacheBase(); refreshOverlays(); setInfo();
   lastCur = cur; drawAnimA(); drawB();
@@ -525,11 +560,12 @@ const TERMS = {
   pt:    '(x, y): a point in the plane. Shown as a dot in the plane and as its cell on the grid.',
   r:     'r: distance from the centre. A ring in the plane; one row on the grid, since rows are log r.',
   rho:   'ρ = log r: the grid row. In the plane, the same ring as r.',
-  theta: 'θ: angle. A ray in the plane; one column on the grid.',
+  theta: 'θ: angle of a point. Plane: dashed ray where it starts, solid ray θ+β where it moves. Grid: the dashed column moves k columns.',
+  C:     'C = 64: columns in a full turn, so one column is 360°/64 = 5.6°.',
   s:     's: scale factor. The probe moves from r to s·r (dashed ring). On the grid, the picture slides m rows.',
   m:     'm = log s / 0.1: the number of rows the picture slides. Shown as the arrow on the grid.',
-  beta:  'β: rotation angle. An arc in the plane. On the grid, the picture slides k columns.',
-  k:     'k = β·C / 2π: the number of columns the picture slides. Shown as the arrow on the grid.'
+  beta:  'β: the turn. Plane: the arc from the reference angle to the turned one. Grid: the same turn as k columns.',
+  k:     'k = β·C / 2π: columns moved. Grid: the arrow from the probe column, and the shaded column is where it lands.'
 };
 const OV = [['cPlane1','plane'],['cPlane2','plane'],['cPlane3','plane'],['cLP1','lp'],['cLP2','lp'],['cLP3','lp']];
 
@@ -553,16 +589,32 @@ function overlay(cv, space) {
     const ring = (rad, dash) => { g.setLineDash(dash ? [5, 4] : []); g.beginPath(); g.arc(cx, cy, rad * unit, 0, TAU); g.stroke(); g.setLineDash([]); };
     if (t === 'pt') { g.beginPath(); g.arc(X(PROBE.x), Y(PROBE.y), 5, 0, TAU); g.fill(); }
     if (t === 'r' || t === 'rho') ring(PROBE.r, false);
-    if (t === 'theta') arrow(g, cx, cy, X(Math.cos(PROBE.th) * 1.4), Y(Math.sin(PROBE.th) * 1.4));
-    if (t === 'beta' || t === 'k') { const b = TAU * k / C; if (b > 0) { g.beginPath(); g.arc(cx, cy, 1.2 * unit, -b, 0); g.stroke(); } }
+    const phi = TAU * k / C;                                   // turn of the object (counter-clockwise)
+    const ray = (a, len, dash) => { g.setLineDash(dash ? [4, 4] : []); arrow(g, cx, cy, cx + Math.cos(a) * len * unit, cy - Math.sin(a) * len * unit); g.setLineDash([]); };
+    if (t === 'theta') {
+      ray(PROBE.th, 1.4, true);                                // where the point starts: θ
+      if (phi !== 0) ray(PROBE.th + phi, 1.4, false);          // where it moves: θ + β
+      g.beginPath(); g.arc(cx + Math.cos(PROBE.th + phi) * PROBE.r * unit, cy - Math.sin(PROBE.th + phi) * PROBE.r * unit, 4, 0, TAU); g.fill();
+    }
+    if (t === 'beta' || t === 'k') {
+      g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 1.2 * unit, cy); g.stroke(); g.setLineDash([]);  // reference
+      if (phi !== 0) {
+        g.beginPath(); g.arc(cx, cy, 1.2 * unit, Math.min(0, -phi), Math.max(0, -phi)); g.stroke();   // the turn
+        g.beginPath(); g.arc(cx + Math.cos(phi) * 1.2 * unit, cy - Math.sin(phi) * 1.2 * unit, 4, 0, TAU); g.fill();
+      }
+    }
     if (t === 's' || t === 'm') { ring(PROBE.r * s, true); g.beginPath(); g.arc(X(PROBE.x * s), Y(PROBE.y * s), 4, 0, TAU); g.fill(); }
   } else {
     const cw = W / C, ch = H / R, cX = j => (j + 0.5) * cw, rY = i => (i + 0.5) * ch;
     if (t === 'pt') { g.globalAlpha = 0.5; g.fillRect(PROBE_J * cw, PROBE_I * ch, cw, ch); g.globalAlpha = 1; g.strokeRect(PROBE_J * cw + 1, PROBE_I * ch + 1, cw - 2, ch - 2); }
     if (t === 'r' || t === 'rho') { g.globalAlpha = 0.45; g.fillRect(0, PROBE_I * ch, W, ch); g.globalAlpha = 1; }
-    if (t === 'theta') { g.globalAlpha = 0.45; g.fillRect(PROBE_J * cw, 0, cw, H); g.globalAlpha = 1; }
+    if (t === 'theta') {
+      g.globalAlpha = 0.3; g.fillRect(PROBE_J * cw, 0, cw, H); g.globalAlpha = 1;            // start column
+      g.strokeRect(PROBE_J * cw + 1, 1, cw - 2, H - 2);
+      if (k !== 0) { const jj = ((PROBE_J + k) % C + C) % C; g.globalAlpha = 0.6; g.fillRect(jj * cw, 0, cw, H); g.globalAlpha = 1; }  // landing column: θ + β
+    }
     if ((t === 's' || t === 'm') && m !== 0) arrow(g, cX(PROBE_J), rY(PROBE_I), cX(PROBE_J), rY(PROBE_I + m));
-    if ((t === 'beta' || t === 'k') && k !== 0) arrow(g, cX(0), rY(PROBE_I), cX(k), rY(PROBE_I));
+    if ((t === 'beta' || t === 'k') && k !== 0) arrow(g, cX(PROBE_J), rY(PROBE_I), cX(((PROBE_J + k) % C + C) % C), rY(PROBE_I));
   }
   g.restore();
 }
@@ -749,6 +801,18 @@ const chapterIO = new IntersectionObserver(entries => {
   entries.forEach(e => { if (e.isIntersecting) setChapter(e.target.dataset.uses); });
 }, { rootMargin: '-35% 0px -55% 0px' });
 document.querySelectorAll('.step[data-uses]').forEach(s => chapterIO.observe(s));
+
+/* side contents: highlight the section being read */
+const tocLinks = {};
+document.querySelectorAll('.toc a').forEach(a => { tocLinks[a.getAttribute('href').slice(1)] = a; });
+const tocIO = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    document.querySelectorAll('.toc a').forEach(a => a.classList.remove('on'));
+    if (tocLinks[e.target.id]) tocLinks[e.target.id].classList.add('on');
+  });
+}, { rootMargin: '-30% 0px -60% 0px' });
+document.querySelectorAll('main.with-toc > section[id]').forEach(sec => tocIO.observe(sec));
 
 update();
 </script>
