@@ -68,6 +68,13 @@ document.addEventListener('DOMContentLoaded', function () {
 .eq { line-height: 2.1; }
 .term-info { flex-basis: 100%; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); min-height: 1.4em; }
 
+/* chapter ↔ controls, and control ↔ figures */
+.project-controls .field-row { transition: opacity 0.25s ease, background 0.25s ease, box-shadow 0.25s ease; border-radius: 3px; padding: 4px 6px; }
+.project-controls .field-row.hot { background: rgba(194, 75, 134, 0.16); box-shadow: 0 0 0 1px var(--accent); }
+.project-controls .field-row.dim { opacity: 0.4; }
+@keyframes figure-pulse { 0% { box-shadow: 0 0 0 0 rgba(194, 75, 134, 0.7); } 100% { box-shadow: 0 0 0 16px rgba(194, 75, 134, 0); } }
+figure.project-stage.pulse { animation: figure-pulse 0.9s ease-out; }
+
 /* hinted code, toggled */
 .code-hint { margin-top: var(--space-2); }
 .code-hint summary { cursor: pointer; list-style: none; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-faint); display: inline-block; }
@@ -138,7 +145,7 @@ table.cand td.best { color: var(--accent); }
 
 <main class="wrap">
 
-<section class="step" id="s1">
+<section class="step" id="s1" data-uses="shape">
   <span class="step-num">step 01 · coordinates</span>
   <h2>From the plane to log-polar</h2>
   <p>A point has Cartesian coordinates \((x,y)\), or equivalently a distance \(r\) from the centre and an angle \(\theta\). Replace \(r\) with \(\rho=\log r\). The point is now at \((\rho,\theta)\), and the picture becomes a grid: rows are levels of \(\rho\), columns are angles.</p>
@@ -165,7 +172,7 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
   </details>
 </section>
 
-<section class="step" id="s2">
+<section class="step" id="s2" data-uses="scale">
   <span class="step-num">step 02 · scale</span>
   <h2>Scale becomes a slide along the rows</h2>
   <p>Multiplying every distance by \(s\) sends \(r\) to \(s\,r\). In log coordinates this is an addition, so the whole picture slides along \(\rho\) by \(\log s\). Nothing is reshaped.</p>
@@ -195,7 +202,7 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
   </details>
 </section>
 
-<section class="step" id="s3">
+<section class="step" id="s3" data-uses="rotate">
   <span class="step-num">step 03 · rotation</span>
   <h2>Rotation becomes a slide along the columns</h2>
   <p>Rotating by an angle \(\beta\) adds \(\beta\) to every angle and leaves distances alone: \(\theta\mapsto\theta+\beta\). On the grid this is a sideways slide of \(k=\beta\,C/2\pi\) columns, with \(C=64\). One column is \(5.625^\circ\).</p>
@@ -222,7 +229,7 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
   </details>
 </section>
 
-<section class="step" id="s4">
+<section class="step" id="s4" data-uses="scale rotate">
   <span class="step-num">step 04 · fourier magnitude</span>
   <h2>Keep the magnitude of the Fourier transform</h2>
   <p>Both a size change and an angle change are now pure slides of the values. The discrete Fourier transform has a simple rule for shifts, the shift theorem:</p>
@@ -243,7 +250,7 @@ A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
   </details>
 </section>
 
-<section class="step" id="s5">
+<section class="step" id="s5" data-uses="shape scale rotate">
   <span class="step-num">step 05 · match</span>
   <h2>Match the fingerprint, then read the angle</h2>
   <p>The fingerprint is the vector of log magnitudes. Two fingerprints are compared with cosine similarity:</p>
@@ -544,11 +551,12 @@ document.addEventListener('click', e => {
 /* one set of controls drives every figure */
 document.querySelectorAll('#shapes [data-shape]').forEach(b => b.onclick = () => {
   st.sh = b.dataset.shape;
+  pulse('shape');
   document.querySelectorAll('#shapes [data-shape]').forEach(x => x.classList.toggle('active', x === b));
   update();
 });
-document.getElementById('sc').oninput = e => { st.m = +e.target.value; update(); };
-document.getElementById('rt').oninput = e => { st.k = +e.target.value; update(); };
+document.getElementById('sc').oninput = e => { st.m = +e.target.value; update(); pulse('scale'); };
+document.getElementById('rt').oninput = e => { st.k = +e.target.value; update(); pulse('rotate'); };
 document.getElementById('rst').onclick = () => {
   st.m = 0; st.k = 0;
   document.getElementById('sc').value = 0; document.getElementById('rt').value = 0;
@@ -561,6 +569,36 @@ codeAll.onclick = () => {
   codeAll.setAttribute('aria-pressed', open);
   codeAll.textContent = open ? 'hide all code' : 'show all code';
 };
+
+/* ---------- chapters highlight their controls; controls pulse their figures ---------- */
+const CONTROLS = {
+  shape:  document.querySelector('#shapes').closest('.field-row'),
+  scale:  document.getElementById('sc').closest('.field-row'),
+  rotate: document.getElementById('rt').closest('.field-row')
+};
+document.querySelectorAll('.step[data-uses]').forEach(sec => {
+  const fig = sec.querySelector('figure.project-stage');
+  if (fig) fig.dataset.affects = sec.id === 's1' ? 'shape scale rotate' : sec.dataset.uses; // figure 1 follows every control
+});
+function pulse(control) {
+  document.querySelectorAll('figure.project-stage').forEach(f => {
+    if ((f.dataset.affects || '').split(' ').includes(control)) {
+      f.classList.remove('pulse'); void f.offsetWidth; f.classList.add('pulse');
+    }
+  });
+}
+function setChapter(uses) {
+  const list = uses.split(' ');
+  Object.entries(CONTROLS).forEach(([name, el]) => {
+    const on = list.includes(name);
+    el.classList.toggle('hot', on);
+    el.classList.toggle('dim', !on);
+  });
+}
+const chapterIO = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) setChapter(e.target.dataset.uses); });
+}, { rootMargin: '-35% 0px -55% 0px' });
+document.querySelectorAll('.step[data-uses]').forEach(s => chapterIO.observe(s));
 
 update();
 </script>
