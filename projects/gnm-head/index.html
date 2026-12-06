@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GNM Head — Yaroslav Ry</title>
+<meta name="description" content="Google's GNM parametric head model, running in the browser from a 3.6 MB compact model.">
+<link rel="icon" href="../../assets/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="../../css/main.css" rel="stylesheet">
+<style>
+.gnm { display: grid; grid-template-columns: 1fr 300px; height: calc(100vh - 60px); }
+.gnm-view { position: relative; background: #241531; min-height: 320px; }
+.gnm-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.gnm-view canvas:active { cursor: grabbing; }
+.gnm-hint { position: absolute; left: 12px; bottom: 10px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-faint); pointer-events: none; }
+.gnm-panel { background: #2B1B40; border-left: 1px solid var(--line, #5E2D6B); padding: 10px 12px 24px; overflow-y: auto; font-size: 12.5px; }
+.gnm-panel h1 { font-family: var(--font-display, "Space Grotesk"), sans-serif; font-size: 19px; margin: 0 0 4px; }
+.gnm-panel p { color: var(--text-muted); margin: 0 0 8px; font-size: 12px; }
+.gnm-panel details { border-top: 1px solid #5E2D6B; padding: 4px 0; }
+.gnm-panel summary { font-family: var(--font-display, "Space Grotesk"), sans-serif; font-size: 14px; padding: 5px 0; cursor: pointer; }
+.gnm-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 3px 0; }
+.gnm-row span { color: var(--text-muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gnm-row output { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
+.gnm-row input { grid-column: 1 / 3; width: 100%; margin: 0; accent-color: #C24B86; }
+.gnm-btns { display: flex; gap: 6px; margin-top: 10px; }
+.gnm-btns button { flex: 1; font: 500 12px "Inter", system-ui, sans-serif; padding: 6px; background: #4A3263; color: #EDE3EC; border: 1px solid #5E2D6B; border-radius: 6px; cursor: pointer; }
+.gnm-btns button:hover { border-color: #C24B86; }
+#status { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
+@media (max-width: 760px) { .gnm { grid-template-columns: 1fr; height: auto; } .gnm-view { height: 60vh; } }
+</style>
+</head>
+<body>
+<nav class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html">yaroslav<span class="dot">.</span>lab</a>
+    <ul>
+      <li><a href="../../index.html">Specimens</a></li>
+      <li><a href="../light-and-form/index.html">Light &amp; Form</a></li>
+      <li><a href="../fourier-mellin/index.html">Fourier–Mellin</a></li>
+      <li><a href="https://github.com/YaroslavRy">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="gnm">
+  <div class="gnm-view" id="view">
+    <div class="gnm-hint">drag the head to turn it</div>
+  </div>
+  <aside class="gnm-panel">
+    <h1>GNM head</h1>
+    <p>Google's parametric head model (Apache 2.0). Identity and expression sliders, and pose. Compact model, about 3.6 MB.</p>
+    <details open><summary>Identity</summary><div id="idSliders"></div></details>
+    <details open><summary>Expression</summary><div id="exSliders"></div></details>
+    <details open><summary>Pose</summary><div id="poseSliders"></div></details>
+    <div class="gnm-btns">
+      <button id="reset" type="button">reset</button>
+      <button id="rand" type="button">random identity</button>
+    </div>
+    <p id="status" style="margin-top:10px">loading model…</p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="gnm.js"></script>
+<script>
+(function () {
+  const DATA = '../light-and-form/gnm-compact/';
+  const SHOW_ID = [0, 1, 2, 3, 4, 5, 6, 7];          // identity components with sliders
+  const SHOW_EX = [0, 1, 2, 3, 4, 5, 6, 7];          // expression components with sliders
+  const SCALE = 10;                                  // metres to scene units
+  const cid = new Float64Array(253), cex = new Float64Array(383);
+  const pose = { yaw: 0, pitch: 0, roll: 0 };
+  const status = document.getElementById('status');
+  let model = null, base = null, posed = null, geo = null, centre = [0, 0, 0];
+  let pending = false, lastMs = 0;
+  const sliders = {};                                // key -> {inp,out}
+
+  function makeSlider(el, key, label, min, max, step, set) {
+    const row = document.createElement('label'); row.className = 'gnm-row';
+    row.innerHTML = '<span></span><output>0</output><input type="range">';
+    const sp = row.querySelector('span'); sp.textContent = label; sp.title = label;
+    const out = row.querySelector('output'), inp = row.querySelector('input');
+    inp.min = min; inp.max = max; inp.step = step; inp.value = 0;
+    inp.addEventListener('input', () => { set(+inp.value); out.textContent = (+inp.value).toFixed(2); schedule(); });
+    sliders[key] = { inp, out };
+    el.appendChild(row);
+  }
+  function setSlider(key, v) { if (sliders[key]) { sliders[key].inp.value = v; sliders[key].out.textContent = (+v).toFixed(2); } }
+
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(update); } }
+  function update() {
+    pending = false;
+    if (!model) return;
+    const t0 = performance.now();
+    GNMHead.deform(model, cid, cex, base);
+    GNMHead.rotate(base, pose.yaw, pose.pitch, pose.roll, centre, posed);
+    geo.attributes.position.needsUpdate = true;
+    geo.computeVertexNormals();
+    lastMs = performance.now() - t0;
+    status.textContent = model.N.toLocaleString() + ' vertices · update ' + lastMs.toFixed(1) + ' ms';
+  }
+
+  // ----- three.js view -----
+  const view = document.getElementById('view');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  view.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x241531);
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+  camera.position.set(0, 0.2, 3.9); camera.lookAt(0, 0, 0);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(1.2, 1.4, 2.2); scene.add(key);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd9b48a, roughness: 0.7, metalness: 0 });
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); scene.add(mesh);
+
+  function resize() {
+    const w = view.clientWidth, h = view.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize); resize();
+  (function loop() { renderer.render(scene, camera); requestAnimationFrame(loop); })();
+
+  // drag to turn: horizontal = yaw, vertical = pitch
+  let drag = null;
+  renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!drag) return;
+    pose.yaw = clamp(pose.yaw + (e.clientX - drag.x) * 0.35, -90, 90);
+    pose.pitch = clamp(pose.pitch + (e.clientY - drag.y) * 0.25, -40, 40);
+    drag.x = e.clientX; drag.y = e.clientY;
+    setSlider('yaw', pose.yaw); setSlider('pitch', pose.pitch); schedule();
+  });
+  renderer.domElement.addEventListener('pointerup', () => { drag = null; });
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ----- sliders -----
+  const idEl = document.getElementById('idSliders'), exEl = document.getElementById('exSliders'), poseEl = document.getElementById('poseSliders');
+  makeSlider(poseEl, 'yaw', 'turn (yaw), °', -90, 90, 1, v => pose.yaw = v);
+  makeSlider(poseEl, 'pitch', 'nod (pitch), °', -40, 40, 1, v => pose.pitch = v);
+  makeSlider(poseEl, 'roll', 'tilt (roll), °', -30, 30, 1, v => pose.roll = v);
+
+  // ----- load -----
+  GNMHead.load(DATA).then(m => {
+    model = m;
+    base = new Float32Array(m.N * 3); posed = new Float32Array(m.N * 3);
+    // head centre in model coordinates (used as the pivot for pose)
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, minz = 1e9, maxz = -1e9;
+    for (let i = 0; i < m.template.length; i += 3) {
+      const x = m.template[i], y = m.template[i + 1], z = m.template[i + 2];
+      if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; if (z < minz) minz = z; if (z > maxz) maxz = z;
+    }
+    centre = [(minx + maxx) / 2, (miny + maxy) / 2, (minz + maxz) / 2];
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(posed, 3));
+    geo.setIndex(new THREE.BufferAttribute(m.faces, 1));
+    mesh.geometry = geo;
+    mesh.scale.setScalar(SCALE);
+    mesh.position.set(-centre[0] * SCALE, -centre[1] * SCALE, -centre[2] * SCALE);
+    SHOW_ID.forEach(i => makeSlider(idEl, 'id' + i, m.names.identity[i] || ('identity ' + i), -3, 3, 0.05, v => cid[i] = v));
+    SHOW_EX.forEach(i => makeSlider(exEl, 'ex' + i, m.names.expression[i] || ('expression ' + i), -3, 3, 0.05, v => cex[i] = v));
+    update();
+  }).catch(err => { status.textContent = 'could not load model: ' + err.message; });
+
+  // ----- buttons -----
+  function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  document.getElementById('rand').addEventListener('click', () => {
+    if (!model) return;
+    for (let i = 0; i < cid.length; i++) cid[i] = clamp(gauss() * 0.7, -3, 3);
+    SHOW_ID.forEach(i => setSlider('id' + i, cid[i]));
+    schedule();
+  });
+  document.getElementById('reset').addEventListener('click', () => {
+    cid.fill(0); cex.fill(0); pose.yaw = pose.pitch = pose.roll = 0;
+    Object.keys(sliders).forEach(k => setSlider(k, 0));
+    schedule();
+  });
+})();
+</script>
+</body>
+</html>
