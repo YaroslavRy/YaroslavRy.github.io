@@ -142,5 +142,19 @@ body[data-picker="swatch"] .cwheel{display:none}
 .wheel input{width:120px;margin:0;height:16px;accent-color:var(--cool)}
 </style>""", 1)
 
+# static female head (GNM export) replaces the Nefertiti scan when female-static.json exists
+import os, json
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'female-static.json')
+if os.path.exists(STATIC):
+    st = json.load(open(STATIC))
+    LODS_OPEN = '<script type="application/json" id="lods">'
+    a0 = s.index(LODS_OPEN) + len(LODS_OPEN); a1 = s.index('</script>', a0)
+    raw = json.loads(s[a0:a1]); raw['female'] = [st]
+    s = s[:a0] + json.dumps(raw, separators=(',', ':')) + s[a1:]
+    rep("lods:RAW.female.map(decLOD),scale:.26,offset:[.15,-.12,-1.2],target:[0,6.2,.1],dist:13,pivot:[0,10.5,1],pw:[8.5,12.5],px:[3,4.5],reshape:false,",
+        "lods:[0,1,2,3].map(()=>decLOD(RAW.female[0])),scale:1,offset:[0,-1.6,0],target:[0,2.6,0],dist:10,pivot:[0,1.2,0],pw:[-100,-99],px:[100,101],reshape:false,")
+    rep("credit:'Female bust: 3D scan of a copy of the Nefertiti bust, digitised by Fraunhofer IGD (CultLab3D), licensed CC BY-NC for non-commercial use. Simplified.'",
+        "credit:'Female head: GNM Head (Google, Apache 2.0), identity sampled from GNM with a neutral expression. Static export, one fixed mesh.'")
+
 open(dst, 'w', encoding='utf-8').write(s)
 print('wrote', dst, len(s))
