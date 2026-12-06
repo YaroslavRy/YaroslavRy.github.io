@@ -52,5 +52,33 @@ rep('@media (prefers-reduced-motion:reduce){*{transition:none!important}}\n</sty
 header h1{font-size:24px}
 </style>""")
 
+# Arcane-series defaults: gold key, violet fill, teal rim, violet ambient; painterly material
+rep("preset:'rembrandt',lights:[],amb:.12,ambColor:ENV_AMB.room,", "preset:'painterly',lights:[],amb:.1,ambColor:'#2b1f4d',")
+rep("material:'clay',color:MAT_COLORS.clay,", "material:'painterly',color:MAT_COLORS.painterly,")
+rep("D('Warm key',2.4,'#ffb27a',55,25,{shadow:true,soft:1.5}),D('Magenta fill',.45,'#c04a9a',-70,-5),D('Teal rim',3,'#3fe0d0',-145,20)",
+    "D('Gold key',2.4,'#ffc46b',55,25,{shadow:true,soft:1.5}),D('Violet fill',.45,'#7a4fd6',-70,-5),D('Teal rim',3,'#2fd6c8',-145,20)")
+
+# compact control panel: smaller type, tighter rows
+s = s.replace('</style>', """/* compact control panel */
+body{font-size:12.5px}
+.panel{padding:8px 10px 24px}
+header h1{font-size:19px;margin:0 0 2px}
+header p{font-size:12px;margin:0 0 6px}
+details.sec{padding:2px 0}
+details.sec>summary{font-size:14px;padding:5px 0}
+details.sec>summary::after{font-size:16px}
+details.grp{margin:4px 0;padding-left:8px}
+details.grp>summary{font-size:12.5px;padding:3px 0}
+.row{padding:3px 0}
+.row label{font-size:12px}
+.row output{font-size:11.5px}
+input[type=range]{margin:3px 0 0;height:16px}
+select{font-size:12px;padding:5px 6px}
+.btns button{font:500 12px "Inter",system-ui,sans-serif;padding:5px}
+.note{font-size:11.5px;margin:1px 0 4px}
+.sub{font-size:11.5px;margin:6px 0 1px}
+.pill{font-size:10px;padding:1px 6px}
+.chip{font-size:11px;padding:6px 9px}
+</style>""", 1)
 open(dst, 'w', encoding='utf-8').write(s)
 print('wrote', dst, len(s))
