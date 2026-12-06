@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fourier–Mellin Transform — Yaroslav Ry</title>
+<meta name="description" content="An interactive walkthrough: how a shape can be matched at any size and angle, in five steps.">
+<link rel="icon" href="../../assets/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="../../css/main.css" rel="stylesheet">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script defer>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true }
+      ],
+      throwOnError: false,
+      trust: false
+    });
+  }
+  document.querySelectorAll('[data-term]').forEach(el => { el.tabIndex = 0; el.setAttribute('role', 'button'); });
+});
+</script>
+
+<style>
+/* ---------- page-specific additions (uses the site's tokens) ---------- */
+.project-controls { position: sticky; top: 60px; z-index: 40; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: 0.9rem var(--space-3); }
+.project-controls .field-row { flex-wrap: wrap; }
+.project-controls .label { margin-right: 0.2rem; }
+.project-controls .mode-switch button.active { background: var(--accent); color: var(--bg-deep); }
+.project-controls input[type="range"] { accent-color: var(--accent); }
+.project-controls .btn { padding: 0.35rem 0.7rem; font-size: 0.72rem; }
+
+.project-head { padding-top: var(--space-4); }
+.project-head h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); }
+.project-head .lede { color: var(--text-muted); max-width: 62ch; margin: 0.5rem 0 0; }
+
+.step { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
+.step h2 { font-size: clamp(1.25rem, 2.4vw, 1.6rem); margin-bottom: var(--space-2); }
+.step .step-num { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase; display: block; margin-bottom: 0.4rem; }
+.step p { color: var(--text-muted); max-width: 68ch; margin: 0 0 var(--space-2); }
+.step p strong { color: var(--text); font-weight: 500; }
+.eq { overflow-x: auto; margin: var(--space-2) 0; color: var(--text); }
+
+.project-stage figcaption { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-muted); line-height: 1.6; }
+.project-stage figcaption b { color: var(--text); font-weight: 500; }
+.fig-scene { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: center; padding: var(--space-3); }
+.project-stage .fig-scene canvas { display: block; width: auto; max-width: 100%; height: auto; border: 1px solid var(--line); background: var(--bg-deep); }
+.project-stage .fig-scene canvas#cPlane1, .project-stage .fig-scene canvas#cPlane2, .project-stage .fig-scene canvas#cPlane3 { width: 260px; }
+.project-stage .fig-scene canvas#cLP1, .project-stage .fig-scene canvas#cLP2, .project-stage .fig-scene canvas#cLP3, .project-stage .fig-scene canvas#cMagC, .project-stage .fig-scene canvas#cMagR { width: min(100%, 480px); }
+.project-stage canvas#cCorr { width: 100%; height: auto; }
+.fig-scene .arr { font-family: var(--font-mono); color: var(--text-faint); }
+.readout { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); padding: 0 var(--space-3) var(--space-2); }
+.readout b { color: var(--accent); font-weight: 500; }
+.legend { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-faint); display: flex; gap: 1rem; flex-wrap: wrap; padding: 0 var(--space-3) var(--space-2); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.4rem; vertical-align: -1px; }
+
+/* formula terms: hover or click to show them on the figures */
+.term { cursor: pointer; border-bottom: 1px dotted var(--accent-dim); transition: color 0.15s ease; }
+.term:hover, .term.on { color: var(--accent); border-bottom-color: var(--accent); }
+.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eq { line-height: 2.1; }
+.term-info { flex-basis: 100%; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); min-height: 1.4em; }
+
+/* hinted code, toggled */
+.code-hint { margin-top: var(--space-2); }
+.code-hint summary { cursor: pointer; list-style: none; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-faint); display: inline-block; }
+.code-hint summary::-webkit-details-marker { display: none; }
+.code-hint summary::before { content: "{ }  "; color: var(--accent-dim); }
+.code-hint summary:hover { color: var(--accent); }
+.code-hint[open] summary::before { content: "{ }  hide  "; }
+.code-hint pre { margin: var(--space-1) 0 0; padding: var(--space-2); background: var(--bg-deep); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; color: var(--text-muted); }
+
+table.cand { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.8rem; margin-top: var(--space-2); }
+table.cand th, table.cand td { text-align: left; padding: 0.45rem var(--space-2); border-bottom: 1px solid var(--line); }
+table.cand th { font-weight: 500; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
+table.cand td.best { color: var(--accent); }
+
+.project-note { border-left: 2px solid var(--accent-dim); padding: 0.2rem 0 0.2rem var(--space-2); color: var(--text-muted); font-size: 0.9rem; max-width: 68ch; margin: var(--space-2) 0; }
+.project-foot { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-faint); padding: var(--space-3) 0 var(--space-4); }
+.refs { font-size: 0.85rem; color: var(--text-muted); max-width: 68ch; }
+.refs p { padding-left: 1.4rem; text-indent: -1.4rem; }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html">yaroslav<span class="dot">.</span>lab</a>
+    <ul>
+      <li><a href="../../index.html">Specimens</a></li>
+      <li><a href="../../bio.html">Bio</a></li>
+      <li><a href="../../gallery.html">Gallery</a></li>
+      <li><a href="../../graph.html">Graph</a></li>
+      <li><a href="https://corvie.ai" target="_blank" rel="noopener">Blog</a></li>
+      <li><a href="https://github.com/YaroslavRy">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="wrap project-head">
+  <a class="back" href="../../index.html" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-faint)">← specimens</a>
+  <h1>Fourier–Mellin Transform</h1>
+  <p class="lede">How to describe a shape so that the description survives a change of size and angle. Five steps, each with a live figure. Every figure follows the same controls.</p>
+</header>
+
+<div class="project-controls" role="group" aria-label="Controls shared by all figures">
+  <div class="field-row">
+    <span class="label">object</span>
+    <div class="mode-switch" id="shapes">
+      <button data-shape="arrow" class="active">arrow</button>
+      <button data-shape="L">L-block</button>
+      <button data-shape="pair">twin</button>
+    </div>
+  </div>
+  <div class="field-row">
+    <label for="sc" class="label">scale</label>
+    <input type="range" id="sc" min="-2" max="2" step="1" value="0">
+    <output id="scV">×1.00</output>
+  </div>
+  <div class="field-row">
+    <label for="rt" class="label">rotation</label>
+    <input type="range" id="rt" min="0" max="63" step="1" value="0">
+    <output id="rtV">0.0°</output>
+  </div>
+  <div class="field-row">
+    <button class="btn" id="rst">reset</button>
+    <button class="btn" id="codeAll" aria-pressed="false">show all code</button>
+  </div>
+  <div class="term-info" id="termInfo" aria-live="polite"></div>
+</div>
+
+<main class="wrap">
+
+<section class="step" id="s1">
+  <span class="step-num">step 01 · coordinates</span>
+  <h2>From the plane to log-polar</h2>
+  <p>A point has Cartesian coordinates \((x,y)\), or equivalently a distance \(r\) from the centre and an angle \(\theta\). Replace \(r\) with \(\rho=\log r\). The point is now at \((\rho,\theta)\), and the picture becomes a grid: rows are levels of \(\rho\), columns are angles.</p>
+  <div class="eq">
+    <span class="term" data-term="pt">\((x,y)\)</span>
+    \(\longmapsto\)
+    \(\bigl(\)<span class="term" data-term="rho">\(\rho\)</span>\(,\)<span class="term" data-term="theta">\(\theta\)</span>\(\bigr)\)
+    \(=\bigl(\log\)<span class="term" data-term="r">\(r\)</span>\(,\)<span class="term" data-term="theta">\(\theta\)</span>\(\bigr)\)
+  </div>
+  <p class="note-hint" style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-faint)">hover or click a term to see it on the figures</p>
+  <p>Rings around the centre become horizontal rows. Rays from the centre become vertical columns. The logarithm compresses large distances, so the grid has 40 rows (\(\log r\) from −2.5 to 1.5) and 64 columns (a full turn).</p>
+  <figure class="project-stage">
+    <div class="fig-scene">
+      <canvas id="cPlane1" width="260" height="260" aria-label="Object in the plane"></canvas>
+      <span class="arr">→</span>
+      <canvas id="cLP1" width="480" height="300" aria-label="Object on the log-polar grid"></canvas>
+    </div>
+    <figcaption><b>Figure 1.</b> Left: the object in the plane, with rings and rays drawn at regular steps. Right: the same object on the log-polar grid. This figure shows the identity transform, so it does not change with the controls.</figcaption>
+  </figure>
+  <details class="code-hint"><summary>code</summary>
+<pre>const r = Math.exp(LMIN + i * DL);      // row i  → log r
+const t = TAU * j / C;                   // col j  → angle
+A[i * C + j] = inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0;</pre>
+  </details>
+</section>
+
+<section class="step" id="s2">
+  <span class="step-num">step 02 · scale</span>
+  <h2>Scale becomes a slide along the rows</h2>
+  <p>Multiplying every distance by \(s\) sends \(r\) to \(s\,r\). In log coordinates this is an addition, so the whole picture slides along \(\rho\) by \(\log s\). Nothing is reshaped.</p>
+  <div class="eq">
+    <span class="term" data-term="r">\(r\)</span>
+    \(\longmapsto\)
+    <span class="term" data-term="s">\(s\)</span><span class="term" data-term="r">\(r\)</span>
+    \(\Longrightarrow\)
+    <span class="term" data-term="rho">\(\rho\)</span>
+    \(\mapsto\)
+    <span class="term" data-term="rho">\(\rho\)</span>\(+\log\)<span class="term" data-term="s">\(s\)</span>
+  </div>
+  <div class="eq"><span class="term" data-term="m">\(m\)</span> \(=\dfrac{\log s}{0.1}\)</div>
+  <p>Rows are 0.1 apart in \(\log r\), so each scale step is an exact whole number of rows, \(m=\log s/0.1\). The grid covers a fixed range, so a large enough scale would push the shape past its edge; the slider stays inside the range where that does not happen.</p>
+  <figure class="project-stage">
+    <div class="fig-scene">
+      <canvas id="cPlane2" width="260" height="260" aria-label="Object scaled in the plane"></canvas>
+      <span class="arr">→</span>
+      <canvas id="cLP2" width="480" height="300" aria-label="Scaled object on the grid, slid down"></canvas>
+    </div>
+    <div class="legend"><span><span class="sw" style="background:#C24B86"></span>current</span><span><span class="sw" style="background:#8676A0"></span>reference, unscaled</span></div>
+    <div class="readout" id="vS"></div>
+    <figcaption><b>Figure 2.</b> Uses the scale control above; rotation is held at zero. In the plane the object grows and moves outward. On the grid it only moves down.</figcaption>
+  </figure>
+  <details class="code-hint"><summary>code</summary>
+<pre>const rowsToSlide = Math.log(s) / DL;   // exact whole rows on this grid</pre>
+  </details>
+</section>
+
+<section class="step" id="s3">
+  <span class="step-num">step 03 · rotation</span>
+  <h2>Rotation becomes a slide along the columns</h2>
+  <p>Rotating by an angle \(\beta\) adds \(\beta\) to every angle and leaves distances alone: \(\theta\mapsto\theta+\beta\). On the grid this is a sideways slide of \(k=\beta\,C/2\pi\) columns, with \(C=64\). One column is \(5.625^\circ\).</p>
+  <div class="eq">
+    <span class="term" data-term="theta">\(\theta\)</span>
+    \(\mapsto\)
+    <span class="term" data-term="theta">\(\theta\)</span>\(+\)<span class="term" data-term="beta">\(\beta\)</span>
+    \(\Longrightarrow\)
+    <span class="term" data-term="k">\(k=\dfrac{\beta\,C}{2\pi}\)</span>
+  </div>
+  <p>Angles are periodic, so the columns wrap around. A column that leaves the right edge re-enters on the left, and a full turn returns the picture to itself.</p>
+  <figure class="project-stage">
+    <div class="fig-scene">
+      <canvas id="cPlane3" width="260" height="260" aria-label="Object rotated in the plane"></canvas>
+      <span class="arr">→</span>
+      <canvas id="cLP3" width="480" height="300" aria-label="Rotated object on the grid, slid sideways"></canvas>
+    </div>
+    <div class="legend"><span><span class="sw" style="background:#C24B86"></span>current</span><span><span class="sw" style="background:#8676A0"></span>reference, unrotated</span></div>
+    <div class="readout" id="vR"></div>
+    <figcaption><b>Figure 3.</b> Uses the rotation control above; scale is held at one. In the plane the object turns. On the grid the same change is a horizontal slide, with wrap-around at the edges.</figcaption>
+  </figure>
+  <details class="code-hint"><summary>code</summary>
+<pre>const colsToSlide = beta / (TAU / C);   // wraps around the edge</pre>
+  </details>
+</section>
+
+<section class="step" id="s4">
+  <span class="step-num">step 04 · fourier magnitude</span>
+  <h2>Keep the magnitude of the Fourier transform</h2>
+  <p>Both a size change and an angle change are now pure slides of the values. The discrete Fourier transform has a simple rule for shifts, the shift theorem:</p>
+  <div class="eq">\[\mathcal{F}\{x[n-n_0]\}(k)=e^{-2\pi i\,k\,n_0/N}\;\mathcal{F}\{x\}(k)\]</div>
+  <p>A shift only multiplies each frequency by a phase factor \(e^{i\varphi}\). Its modulus is always 1, so the magnitude \(|\mathcal{F}|\) is unchanged. The same holds in two dimensions. Keeping only the magnitude therefore removes scale and rotation together.</p>
+  <p>We compare \(\log(1+|\mathcal{F}|)\) rather than the raw magnitude, so the large zero-frequency term does not dominate.</p>
+  <figure class="project-stage">
+    <div class="fig-scene">
+      <canvas id="cMagC" width="480" height="300" aria-label="Magnitude spectrum of the current picture"></canvas>
+      <canvas id="cMagR" width="480" height="300" aria-label="Magnitude spectrum of the reference picture"></canvas>
+    </div>
+    <div class="legend"><span>left: current · right: reference · brighter means larger magnitude · centre is the lowest frequencies</span></div>
+    <div class="readout" id="vDev"></div>
+    <figcaption><b>Figure 4.</b> Uses both controls above. The two spectra match even when the current picture is scaled and rotated. The readout is the relative difference, which stays at zero, up to rounding, while the shape does not reach the grid edge.</figcaption>
+  </figure>
+  <details class="code-hint"><summary>code</summary>
+<pre>const M = magnitude(fft2(A));           // cyclic slides cancel out of |F|</pre>
+  </details>
+</section>
+
+<section class="step" id="s5">
+  <span class="step-num">step 05 · match</span>
+  <h2>Match the fingerprint, then read the angle</h2>
+  <p>The fingerprint is the vector of log magnitudes. Two fingerprints are compared with cosine similarity:</p>
+  <div class="eq">\[\operatorname{sim}(a,b)=\frac{a\cdot b}{\lVert a\rVert\,\lVert b\rVert}\]</div>
+  <p>A value of 1 means the vectors point in the same direction. Because the magnitude ignores slides, the match holds for any size and angle. The fingerprint has discarded the angle, so we recover it separately: collapse the picture onto its columns and correlate that profile with the template. The peak position is the column shift, and therefore the angle.</p>
+  <figure class="project-stage">
+    <div class="fig-scene" style="padding-bottom:0">
+      <canvas id="cCorr" width="960" height="150" style="width:100%;max-width:100%" aria-label="Correlation along the columns"></canvas>
+    </div>
+    <div class="legend"><span><span class="sw" style="background:#C24B86"></span>peak: estimated angle</span><span><span class="sw" style="background:#8676A0"></span>true angle (dashed)</span></div>
+    <div class="readout" id="vEst"></div>
+    <div style="padding:0 var(--space-3) var(--space-3)">
+      <table class="cand">
+        <thead><tr><th>candidate</th><th>similarity to template</th><th></th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <figcaption><b>Figure 5.</b> Top: the correlation peaks at the true rotation. Table: each candidate, at the current scale and angle, against the selected object at zero transform. The selected object scores highest.</figcaption>
+  </figure>
+  <p class="project-note">Different shapes still score above zero, because they share low-frequency energy. Read the ranking, not the absolute number.</p>
+  <details class="code-hint"><summary>code</summary>
+<pre>const sim   = cosine(fingerprint(candidate), fingerprint(template));
+const angle = argmax_q corr(q) * 360 / C;</pre>
+  </details>
+</section>
+
+<section class="step" id="limits">
+  <span class="step-num">limits</span>
+  <h2>What this does not handle</h2>
+  <p><strong>Only scale and rotation are removed.</strong> Perspective change, shear, or stretching along one axis still change the fingerprint.</p>
+  <p><strong>The transform needs a centre.</strong> To scan a photo, place the centre on each candidate position and keep the positions whose fingerprint matches.</p>
+  <p><strong>Clutter inside the window hurts.</strong> Segment the object first, or apply a smooth window such as Hann to reduce edge effects.</p>
+  <p><strong>The scale range is finite.</strong> The grid covers a fixed range of \(\log r\), so very large or very small objects fall outside it.</p>
+  <div class="refs" style="margin-top:var(--space-3)">
+    <p>Reddy, B. S., &amp; Chatterji, B. N. (1996). An FFT-based technique for translation, rotation, and scale-invariant image registration. <i>IEEE Transactions on Image Processing</i>, 5(8).</p>
+  </div>
+</section>
+
+<p class="project-foot">plain html, canvas and katex · no framework · everything runs in the browser</p>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; width:100%;">
+    <span>© 2026</span>
+    <a href="https://github.com/YaroslavRy">github.com/YaroslavRy</a>
+  </div>
+</footer>
+
+<script>
+const TAU = 2 * Math.PI, R = 40, C = 64, LMIN = -2.5, DL = 0.1;
+const NAMES = { arrow: 'arrow', L: 'L-block', pair: 'twin' };
+
+function inPoly(x, y, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+const SHAPES = {
+  arrow: (x, y) => inPoly(x, y, [[0.9,0],[0.3,0.38],[0.42,0.12],[-0.55,0.12],[-0.55,-0.12],[0.42,-0.12],[0.3,-0.38]]),
+  L:     (x, y) => inPoly(x, y, [[-0.5,-0.6],[-0.5,0.6],[-0.32,0.6],[-0.32,-0.42],[0.55,-0.42],[0.55,-0.6]]),
+  pair:  (x, y) => (x - 0.55) ** 2 + y * y < 0.05 || (x + 0.2) ** 2 + (y - 0.4) ** 2 < 0.0144
+};
+const st = { sh: 'arrow', m: 0, k: 0 };
+
+/* object transform: rotate by beta = 2πk/C, scale by s = exp(m·DL) */
+function obj(sh, x, y, k, m) {
+  const b = -TAU * k / C, s = Math.exp(m * DL), c = Math.cos(b), d = Math.sin(b);
+  return SHAPES[sh]((c * x - d * y) / s, (d * x + c * y) / s);
+}
+function lp(sh, m, k) {
+  const A = new Float64Array(R * C);
+  for (let i = 0; i < R; i++) {
+    const r = Math.exp(LMIN + i * DL);
+    for (let j = 0; j < C; j++) {
+      const t = TAU * j / C;
+      A[i * C + j] = obj(sh, r * Math.cos(t), r * Math.sin(t), k, m) ? 1 : 0;
+    }
+  }
+  return A;
+}
+function fft2(A) {
+  const tr = new Float64Array(R * C), ti = new Float64Array(R * C);
+  for (let i = 0; i < R; i++) for (let kk = 0; kk < C; kk++) {
+    let a = 0, b = 0;
+    for (let j = 0; j < C; j++) { const v = A[i * C + j], id = (kk * j) % C; a += v * Math.cos(TAU * id / C); b -= v * Math.sin(TAU * id / C); }
+    tr[i * C + kk] = a; ti[i * C + kk] = b;
+  }
+  const M = new Float64Array(R * C);
+  for (let u = 0; u < R; u++) for (let kk = 0; kk < C; kk++) {
+    let a = 0, b = 0;
+    for (let i = 0; i < R; i++) {
+      const id = (u * i) % R, c = Math.cos(TAU * id / R), s = Math.sin(TAU * id / R), xr = tr[i * C + kk], xi = ti[i * C + kk];
+      a += xr * c + xi * s; b += xi * c - xr * s;
+    }
+    M[u * C + kk] = Math.hypot(a, b);
+  }
+  return M;
+}
+function fp(sh, m, k) { return fft2(lp(sh, m, k)).map(v => Math.log1p(v)); }
+function cosS(a, b) {
+  let d = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+  return d / Math.sqrt(na * nb + 1e-12);
+}
+function prof(A) {
+  const p = new Array(C).fill(0);
+  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) p[j] += A[i * C + j];
+  const mu = p.reduce((a, b) => a + b, 0) / C;
+  return p.map(v => v - mu);
+}
+function corr(cur, ref) {
+  const pc = prof(cur), pr = prof(ref), c = new Array(C).fill(0);
+  for (let q = 0; q < C; q++) { let s = 0; for (let j = 0; j < C; j++) s += pr[j] * pc[(j + q) % C]; c[q] = s; }
+  return c;
+}
+
+/* site palette: current = accent pink, reference = faint mauve, overlap = near-white */
+const PAL = { bg: [36,21,49], grid: [94,45,107], both: [237,227,236], cur: [194,75,134], ref: [134,118,160] };
+function colour(a, b, g) {
+  if (a && b) return PAL.both;
+  if (a) return PAL.cur;
+  if (b) return PAL.ref;
+  return g ? PAL.grid : PAL.bg;
+}
+const HEAT = [[36,21,49],[97,41,107],[194,75,134],[237,227,236]];
+function heat(t) {
+  t = Math.min(1, Math.max(0, t)) * (HEAT.length - 1);
+  const i = Math.min(HEAT.length - 2, Math.floor(t)), f = t - i, a = HEAT[i], b = HEAT[i + 1];
+  return [0, 1, 2].map(q => Math.round(a[q] + (b[q] - a[q]) * f));
+}
+function paint(cv, w, h, f) {
+  const o = document.createElement('canvas'); o.width = w; o.height = h;
+  const cx = o.getContext('2d'), im = cx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = f(y, x), p = (y * w + x) * 4;
+    im.data[p] = c[0]; im.data[p + 1] = c[1]; im.data[p + 2] = c[2]; im.data[p + 3] = 255;
+  }
+  cx.putImageData(im, 0, 0);
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, cv.width, cv.height); g.drawImage(o, 0, 0, cv.width, cv.height);
+}
+function drawLP(id, cur, ref) {
+  paint(document.getElementById(id), C, R, (i, j) => { const q = i * C + j; return colour(cur[q], ref[q], false); });
+}
+/* plane view: object at (m,k); reference at identity; polar grid in the background colour */
+function drawPlane(id, m, k) {
+  const cv = document.getElementById(id), W = cv.width;
+  paint(cv, W, W, (py, px) => {
+    const x = (px / W) * 3.2 - 1.6, y = 1.6 - (py / W) * 3.2;
+    const a = obj(st.sh, x, y, k, m), b = obj(st.sh, x, y, 0, 0);
+    const r = Math.hypot(x, y), th = Math.atan2(y, x), step = Math.PI / 4;
+    const ring = Math.abs(r - Math.round(r * 2) / 2) < 0.012;
+    const ray = Math.abs(th - Math.round(th / step) * step) * r < 0.012;
+    return colour(a, b, ring || ray);
+  });
+}
+function drawCorr(c, k) {
+  const cv = document.getElementById('cCorr'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.fillStyle = '#241531'; g.fillRect(0, 0, W, H);
+  const mn = Math.min(...c), mx = Math.max(...c), bw = W / C, best = c.indexOf(mx);
+  for (let q = 0; q < C; q++) {
+    const h = (c[q] - mn) / (mx - mn + 1e-9) * (H - 24);
+    g.fillStyle = q === best ? '#C24B86' : '#5E2D6B';
+    g.fillRect(q * bw + 2, H - 16 - h, bw - 4, h);
+  }
+  g.fillStyle = '#8676A0'; for (let y = 0; y < H; y += 7) g.fillRect(k * bw + bw / 2, y, 2, 4);
+  g.fillStyle = '#BAA2B7'; g.font = '12px JetBrains Mono, monospace';
+  g.fillText('0°', 6, H - 3); g.fillText('360°', W - 46, H - 3);
+  return best;
+}
+
+function update() {
+  const { sh, m, k } = st;
+  const cur = lp(sh, m, k), ref = lp(sh, 0, 0);
+  drawPlane('cPlane1', 0, 0);
+  drawLP('cLP1', lp(sh, 0, 0), lp(sh, 0, 0));
+  drawPlane('cPlane2', m, 0);
+  drawLP('cLP2', lp(sh, m, 0), ref);
+  drawPlane('cPlane3', 0, k);
+  drawLP('cLP3', lp(sh, 0, k), ref);
+
+  cacheBase(); refreshOverlays(); setInfo();
+
+  const Mc = fft2(cur), Mr = fft2(ref), maxL = Math.log1p(Math.max(...Mr));
+  paint(document.getElementById('cMagC'), C, R, (y, x) => { const yy = (y + R / 2) % R, xx = (x + C / 2) % C; return heat(Math.log1p(Mc[yy * C + xx]) / maxL); });
+  paint(document.getElementById('cMagR'), C, R, (y, x) => { const yy = (y + R / 2) % R, xx = (x + C / 2) % C; return heat(Math.log1p(Mr[yy * C + xx]) / maxL); });
+  let num = 0, den = 0;
+  for (let q = 0; q < R * C; q++) { num += Math.abs(Mc[q] - Mr[q]); den += Mr[q]; }
+
+  const c = corr(cur, ref), best = drawCorr(c, k), est = best * 360 / C;
+  const tpl = fp(sh, 0, 0);
+  const sims = Object.keys(SHAPES).map(s => ({ s, v: cosS(fp(s, m, k), tpl) }));
+  const top = sims.reduce((a, b) => (b.v > a.v ? b : a)).s;
+  document.getElementById('tb').innerHTML = sims.map(o =>
+    `<tr><td>${NAMES[o.s]}${o.s === sh ? ' (template)' : ''}</td><td>${o.v.toFixed(4)}</td><td class="${o.s === top ? 'best' : ''}">${o.s === top ? 'best match' : ''}</td></tr>`
+  ).join('');
+
+  const scale = Math.exp(m * DL);
+  document.getElementById('scV').textContent = '×' + scale.toFixed(2);
+  document.getElementById('rtV').textContent = (k * 360 / C).toFixed(1) + '°';
+  document.getElementById('vS').innerHTML = `scale ×${scale.toFixed(2)} → moved <b>${m}</b> rows`;
+  document.getElementById('vR').innerHTML = `rotation ${(k * 360 / C).toFixed(1)}° → moved <b>${k}</b> columns`;
+  document.getElementById('vDev').innerHTML = `relative change in magnitude spectrum <b>${(num / den * 100).toFixed(4)}%</b>`;
+  document.getElementById('vEst').innerHTML = `true angle <b>${(k * 360 / C).toFixed(1)}°</b> · estimated <b>${est.toFixed(1)}°</b>`;
+}
+
+/* ---------- formula terms and their representation on the figures ---------- */
+const PROBE = { r: 0.6, th: 0.4 };
+PROBE.x = PROBE.r * Math.cos(PROBE.th);
+PROBE.y = PROBE.r * Math.sin(PROBE.th);
+const PROBE_I = Math.round((Math.log(PROBE.r) - LMIN) / DL); // grid row of the probe
+const PROBE_J = Math.round(PROBE.th / (TAU / C));             // grid column of the probe
+let hoverTerm = null, pinnedTerm = null;
+
+const TERMS = {
+  pt:    '(x, y): a point in the plane. Shown as a dot in the plane and as its cell on the grid.',
+  r:     'r: distance from the centre. A ring in the plane; one row on the grid, since rows are log r.',
+  rho:   'ρ = log r: the grid row. In the plane, the same ring as r.',
+  theta: 'θ: angle. A ray in the plane; one column on the grid.',
+  s:     's: scale factor. The probe moves from r to s·r (dashed ring). On the grid, the picture slides m rows.',
+  m:     'm = log s / 0.1: the number of rows the picture slides. Shown as the arrow on the grid.',
+  beta:  'β: rotation angle. An arc in the plane. On the grid, the picture slides k columns.',
+  k:     'k = β·C / 2π: the number of columns the picture slides. Shown as the arrow on the grid.'
+};
+const OV = [['cPlane1','plane'],['cPlane2','plane'],['cPlane3','plane'],['cLP1','lp'],['cLP2','lp'],['cLP3','lp']];
+
+function activeTerm() { return hoverTerm || pinnedTerm; }
+function arrow(g, x1, y1, x2, y2) {
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 7;
+  g.beginPath(); g.moveTo(x2, y2);
+  g.lineTo(x2 - L * Math.cos(a - 0.4), y2 - L * Math.sin(a - 0.4));
+  g.lineTo(x2 - L * Math.cos(a + 0.4), y2 - L * Math.sin(a + 0.4));
+  g.closePath(); g.fill();
+}
+function overlay(cv, space) {
+  const t = activeTerm(); if (!t) return;
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const m = st.m, k = st.k, s = Math.exp(m * DL);
+  g.save(); g.strokeStyle = '#C24B86'; g.fillStyle = '#C24B86'; g.lineWidth = 2.5;
+  if (space === 'plane') {
+    const unit = W / 3.2, cx = W / 2, cy = H / 2;   // plane spans −1.6 … 1.6
+    const X = x => cx + x * unit, Y = y => cy - y * unit;
+    const ring = (rad, dash) => { g.setLineDash(dash ? [5, 4] : []); g.beginPath(); g.arc(cx, cy, rad * unit, 0, TAU); g.stroke(); g.setLineDash([]); };
+    if (t === 'pt') { g.beginPath(); g.arc(X(PROBE.x), Y(PROBE.y), 5, 0, TAU); g.fill(); }
+    if (t === 'r' || t === 'rho') ring(PROBE.r, false);
+    if (t === 'theta') arrow(g, cx, cy, X(Math.cos(PROBE.th) * 1.4), Y(Math.sin(PROBE.th) * 1.4));
+    if (t === 'beta' || t === 'k') { const b = TAU * k / C; if (b > 0) { g.beginPath(); g.arc(cx, cy, 1.2 * unit, -b, 0); g.stroke(); } }
+    if (t === 's' || t === 'm') { ring(PROBE.r * s, true); g.beginPath(); g.arc(X(PROBE.x * s), Y(PROBE.y * s), 4, 0, TAU); g.fill(); }
+  } else {
+    const cw = W / C, ch = H / R, cX = j => (j + 0.5) * cw, rY = i => (i + 0.5) * ch;
+    if (t === 'pt') { g.globalAlpha = 0.5; g.fillRect(PROBE_J * cw, PROBE_I * ch, cw, ch); g.globalAlpha = 1; g.strokeRect(PROBE_J * cw + 1, PROBE_I * ch + 1, cw - 2, ch - 2); }
+    if (t === 'r' || t === 'rho') { g.globalAlpha = 0.45; g.fillRect(0, PROBE_I * ch, W, ch); g.globalAlpha = 1; }
+    if (t === 'theta') { g.globalAlpha = 0.45; g.fillRect(PROBE_J * cw, 0, cw, H); g.globalAlpha = 1; }
+    if ((t === 's' || t === 'm') && m !== 0) arrow(g, cX(PROBE_J), rY(PROBE_I), cX(PROBE_J), rY(PROBE_I + m));
+    if ((t === 'beta' || t === 'k') && k !== 0) arrow(g, cX(0), rY(PROBE_I), cX(k), rY(PROBE_I));
+  }
+  g.restore();
+}
+function cacheBase() {
+  OV.forEach(([id]) => { const cv = document.getElementById(id); cv._base = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height); });
+}
+function refreshOverlays() {
+  OV.forEach(([id, space]) => {
+    const cv = document.getElementById(id);
+    if (!cv._base) return;
+    cv.getContext('2d').putImageData(cv._base, 0, 0);
+    overlay(cv, space);
+  });
+}
+function setInfo() {
+  const t = activeTerm();
+  document.getElementById('termInfo').textContent = t
+    ? (!hoverTerm && pinnedTerm ? 'pinned · ' : '') + TERMS[t]
+    : 'hover or click a term in a formula to see it on the figures';
+  document.querySelectorAll('[data-term]').forEach(el => el.classList.toggle('on', el.dataset.term === t));
+}
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('[data-term]'), t = el ? el.dataset.term : null;
+  if (t !== hoverTerm) { hoverTerm = t; refreshOverlays(); setInfo(); }
+});
+document.addEventListener('focusin', e => {
+  const el = e.target.closest('[data-term]');
+  if (el) { hoverTerm = el.dataset.term; refreshOverlays(); setInfo(); }
+});
+document.addEventListener('focusout', () => { hoverTerm = null; refreshOverlays(); setInfo(); });
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-term]'); if (!el) return;
+  const t = el.dataset.term;
+  pinnedTerm = pinnedTerm === t ? null : t;
+  refreshOverlays(); setInfo();
+});
+
+/* one set of controls drives every figure */
+document.querySelectorAll('#shapes [data-shape]').forEach(b => b.onclick = () => {
+  st.sh = b.dataset.shape;
+  document.querySelectorAll('#shapes [data-shape]').forEach(x => x.classList.toggle('active', x === b));
+  update();
+});
+document.getElementById('sc').oninput = e => { st.m = +e.target.value; update(); };
+document.getElementById('rt').oninput = e => { st.k = +e.target.value; update(); };
+document.getElementById('rst').onclick = () => {
+  st.m = 0; st.k = 0;
+  document.getElementById('sc').value = 0; document.getElementById('rt').value = 0;
+  update();
+};
+const codeAll = document.getElementById('codeAll');
+codeAll.onclick = () => {
+  const open = codeAll.getAttribute('aria-pressed') !== 'true';
+  document.querySelectorAll('details.code-hint').forEach(d => d.open = open);
+  codeAll.setAttribute('aria-pressed', open);
+  codeAll.textContent = open ? 'hide all code' : 'show all code';
+};
+
+update();
+</script>
+</body>
+</html>

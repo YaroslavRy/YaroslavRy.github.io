@@ -284,6 +284,59 @@ function previewNeuronSim(canvas) {
   registerPreview(canvas, loop);
 }
 
+/* ---------- Preview: Fourier–Mellin (a log-polar arrow, sliding) ---------- */
+function previewFourierMellin(canvas) {
+  const ctx = canvas.getContext('2d');
+  const { w, h } = fitCanvas(canvas);
+  const R = 24, C = 48, LMIN = -2.5, DL = 0.15; // coarse grid, thumbnail only
+  const TAU = Math.PI * 2;
+  const poly = [[0.9,0],[0.3,0.38],[0.42,0.12],[-0.55,0.12],[-0.55,-0.12],[0.42,-0.12],[0.3,-0.38]];
+  function inside(x, y) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  const base = [];
+  for (let i = 0; i < R; i++) {
+    const r = Math.exp(LMIN + i * DL);
+    const row = [];
+    for (let j = 0; j < C; j++) {
+      const t = TAU * j / C;
+      row.push(inside(r * Math.cos(t), r * Math.sin(t)) ? 1 : 0);
+    }
+    base.push(row);
+  }
+  let t = 0;
+  function draw() {
+    ctx.fillStyle = '#241531';
+    ctx.fillRect(0, 0, w, h);
+    // slide the picture: whole rows for scale, whole columns (wrapping) for rotation
+    const m = Math.round(2 * Math.sin(t));
+    const k = Math.round(t * 6) % C;
+    const cw = w / C, ch = h / R;
+    ctx.fillStyle = '#C24B86';
+    for (let i = 0; i < R; i++) {
+      const si = i - m;
+      if (si < 0 || si >= R) continue;
+      for (let j = 0; j < C; j++) {
+        const sj = (j - k + C * 4) % C;
+        if (!base[si][sj]) continue;
+        ctx.fillRect(j * cw + 0.5, i * ch + 0.5, cw - 1, ch - 1);
+      }
+    }
+    t += 0.025;
+  }
+  function loop() {
+    if (!canvas._previewHandle.visible) { canvas._previewHandle.running = false; return; }
+    draw();
+    requestAnimationFrame(loop);
+  }
+  registerPreview(canvas, loop);
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   const mf = document.querySelector('[data-preview="minefield"]');
   const bb = document.querySelector('[data-preview="bouncing-balls"]');
@@ -294,4 +347,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (bb) previewBouncingBalls(bb);
   if (ca) previewCellular(ca);
   if (ns) previewNeuronSim(ns);
+
+  const fm = document.querySelector('[data-preview="fourier-mellin"]');
+  if (fm) previewFourierMellin(fm);
 });
