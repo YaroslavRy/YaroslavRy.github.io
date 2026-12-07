@@ -27,6 +27,9 @@
   .cp-bar { height: 12px; margin: 8px 0 6px; border-radius: 3px; cursor: pointer; }
   .cp-hex { width: 100%; box-sizing: border-box; margin: 0; background: #3d2756; color: #EDE3EC; border: 1px solid #5E2D6B; border-radius: 5px; padding: 4px 6px; font: 12px ui-monospace, monospace; }
   .probe-wheel { display: block; width: 120px; height: 120px; margin: 4px 0; }
+  .probe-list { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; margin: 4px 0; }
+  .probe-chip { width: 22px; height: 22px; border: 1px solid #5E2D6B; border-radius: 5px; cursor: pointer; padding: 0; }
+  .probe-clear { font: 12px "Inter", system-ui, sans-serif; padding: 4px 8px; background: #4A3263; color: #EDE3EC; border: 1px solid #5E2D6B; border-radius: 6px; cursor: pointer; margin-bottom: 4px; }
   .probe-sw { height: 22px; border: 1px solid #5E2D6B; border-radius: 6px; margin: 2px 0 6px; }
   #status { font-family: ui-monospace, monospace; font-size: 11px; color: #BAA2B7; margin-top: 8px; }
   #hint { position: fixed; left: 12px; bottom: 10px; color: #BAA2B7; font-size: 12px; pointer-events: none; }
@@ -37,9 +40,9 @@
   <h1>FLAME head</h1>
   <p>FLAME 2023 Open (Max Planck, CC BY 4.0). Drag a coloured dot to move its light around the head.</p>
   <div class="btns">
-    <button id="lo" type="button">original</button>
-    <button id="hi" type="button" class="on">subdivided</button>
-    <button id="wire" type="button">polygons</button>
+    <button id="lo" type="button" class="on">original</button>
+    <button id="hi" type="button">subdivided</button>
+    <button id="wire" type="button" class="on">polygons</button>
     <button id="reset" type="button">reset</button>
     <button id="zin" type="button">zoom +</button>
     <button id="zout" type="button">zoom −</button>
@@ -60,8 +63,11 @@
     <label class="row"><span>drag moves</span><select id="dragMode"><option value="camera">camera (orbit)</option><option value="head">head</option></select></label>
     <label class="row"><span>colour probe</span><input type="checkbox" id="probeOn"></label>
     <div class="row"><span>colour under pointer</span><output id="probeHex">off</output></div>
+    <div class="row"><span>click the view to add (max 10)</span><output id="probeCount">0 / 10</output></div>
     <canvas id="probeWheel" class="probe-wheel" width="120" height="120"></canvas>
     <div id="probeSw" class="probe-sw"></div>
+    <div id="probeList" class="probe-list"></div>
+    <button type="button" id="probeClear" class="probe-clear">clear colours</button>
   </details>
   <details open><summary>Lights</summary><div id="lights"></div></details>
   <details open><summary>Pose</summary><div id="poseSliders"></div></details>
@@ -118,7 +124,7 @@
     syncPickers();
   }
 
-  const mat = new THREE.MeshStandardMaterial({ color: 0xd9b48a, roughness: 0.7, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd9b48a, roughness: 0.7, metalness: 0, flatShading: true });
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
@@ -205,17 +211,42 @@
     pwx.lineWidth = 2; pwx.strokeStyle = v > 0.5 ? '#000' : '#fff'; pwx.stroke();
   }
   drawProbeWheel(null);
-  function probeAt(clientX, clientY) {
+  function sampleAt(clientX, clientY) {
     const el = renderer.domElement, r = el.getBoundingClientRect();
     const x = Math.round((clientX - r.left) * el.width / r.width);
     const y = Math.round((r.bottom - clientY) * el.height / r.height);
     const gl = renderer.getContext(), px = new Uint8Array(4);
     gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    const hx = rgbToHex([px[0], px[1], px[2]]);
+    return { hx: rgbToHex([px[0], px[1], px[2]]), px };
+  }
+  function probeAt(clientX, clientY) {
+    const { hx, px } = sampleAt(clientX, clientY);
     document.getElementById('probeSw').style.background = hx;
     drawProbeWheel(hx);
     document.getElementById('probeHex').textContent = hx + '  rgb(' + px[0] + ', ' + px[1] + ', ' + px[2] + ')';
   }
+  const probeColours = [];
+  function addProbeColour(clientX, clientY) {
+    if (probeColours.length >= 10) return;
+    probeColours.push(sampleAt(clientX, clientY).hx);
+    renderProbeList();
+  }
+  function renderProbeList() {
+    const list = document.getElementById('probeList');
+    list.innerHTML = '';
+    probeColours.forEach(hx => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'probe-chip'; b.style.background = hx; b.title = hx;
+      b.addEventListener('click', () => {
+        document.getElementById('probeSw').style.background = hx;
+        document.getElementById('probeHex').textContent = hx;
+        drawProbeWheel(hx);
+      });
+      list.appendChild(b);
+    });
+    document.getElementById('probeCount').textContent = probeColours.length + ' / 10';
+  }
+  document.getElementById('probeClear').addEventListener('click', () => { probeColours.length = 0; renderProbeList(); });
   document.getElementById('probeOn').addEventListener('change', e => {
     probe.on = e.target.checked;
     if (!probe.on) { document.getElementById('probeSw').style.background = ''; document.getElementById('probeHex').textContent = 'off'; drawProbeWheel(null); }
@@ -241,7 +272,7 @@
     return ray;
   }
   canvas.addEventListener('pointerdown', e => {
-    if (probe.on) { probeAt(e.clientX, e.clientY); return; }
+    if (probe.on) { addProbeColour(e.clientX, e.clientY); return; }
     canvas.setPointerCapture(e.pointerId);
     const hits = pick(e).intersectObjects(markers, false);
     if (hits.length) { dragLight = markers.indexOf(hits[0].object); canvas.classList.add('marker'); }
@@ -276,7 +307,7 @@
   // ----- model state -----
   const cid = new Float64Array(NID), cex = new Float64Array(NEXP);
   const pose = { neckPitch: 0, neckYaw: 0, jaw: 0 };
-  let M = null, posLo = null, posHi = null, geoHi = null, geoLo = null, level = 'hi';
+  let M = null, posLo = null, posHi = null, geoHi = null, geoLo = null, level = 'lo';
   const sliders = {};
 
   async function f32(name) { return new Float32Array(await (await fetch(name)).arrayBuffer()); }
@@ -577,7 +608,13 @@
   updateEnv();
   document.getElementById('lo').addEventListener('click', () => { level = 'lo'; show(); });
   document.getElementById('hi').addEventListener('click', () => { level = 'hi'; show(); });
-  document.getElementById('wire').addEventListener('click', e => { mat.wireframe = !mat.wireframe; e.currentTarget.classList.toggle('on', mat.wireframe); });
+  // polygons: opaque flat-shaded facets (low-poly look), not a transparent wireframe
+  document.getElementById('wire').addEventListener('click', e => {
+    const on = !e.currentTarget.classList.contains('on');
+    e.currentTarget.classList.toggle('on', on);
+    mat.wireframe = false; mat.transparent = false; mat.opacity = 1;
+    mat.flatShading = on; mat.needsUpdate = true;
+  });
   document.getElementById('reset').addEventListener('click', resetAll);
 })();
 </script>
