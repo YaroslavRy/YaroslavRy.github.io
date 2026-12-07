@@ -4,10 +4,14 @@
 <title>FLAME head — Yaroslav Ry</title>
 <style>
   html, body { margin: 0; height: 100%; background: #241531; color: #EDE3EC; font: 13px "Inter", system-ui, sans-serif; }
-  #view { position: fixed; inset: 0; }
+  #view { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; }
+  .fh-nav { position: fixed; top: 0; left: 0; right: 0; height: 40px; box-sizing: border-box; display: flex; align-items: center; gap: 18px; padding: 0 16px; background: #1c1126; border-bottom: 1px solid #5E2D6B; font: 13px "Inter", system-ui, sans-serif; z-index: 20; }
+  .fh-nav a { color: #BAA2B7; text-decoration: none; }
+  .fh-nav a:hover { color: #EDE3EC; }
+  .fh-nav .fh-brand { color: #EDE3EC; font-weight: 600; margin-right: auto; }
   #view canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   #view canvas.marker { cursor: move; }
-  #panel { position: fixed; right: 12px; top: 12px; bottom: 12px; width: 280px; overflow-y: auto; background: rgba(43,27,64,0.94); border: 1px solid #5E2D6B; border-radius: 8px; padding: 12px; box-sizing: border-box; font-size: 12px; }
+  #panel { position: fixed; right: 12px; top: 52px; bottom: 12px; width: 280px; overflow-y: auto; background: rgba(43,27,64,0.94); border: 1px solid #5E2D6B; border-radius: 8px; padding: 12px; box-sizing: border-box; font-size: 12px; }
   #panel h1 { font-size: 16px; margin: 0 0 6px; }
   #panel p { color: #BAA2B7; margin: 0 0 8px; font-size: 12px; line-height: 1.4; }
   details { border-top: 1px solid #5E2D6B; padding: 4px 0; }
@@ -35,6 +39,14 @@
   #hint { position: fixed; left: 12px; bottom: 10px; color: #BAA2B7; font-size: 12px; pointer-events: none; }
 </style>
 </head><body>
+<nav class="fh-nav">
+  <a class="fh-brand" href="../../index.html">yaroslav<span>.</span>lab</a>
+  <a href="../../index.html">Specimens</a>
+  <a href="../../bio.html">Bio</a>
+  <a href="../../gallery.html">Gallery</a>
+  <a href="../../graph.html">Graph</a>
+  <a href="https://github.com/YaroslavRy" target="_blank" rel="noopener">GitHub</a>
+</nav>
 <div id="view"></div>
 <div id="panel">
   <h1>FLAME head</h1>
