@@ -337,6 +337,59 @@ function previewFourierMellin(canvas) {
   registerPreview(canvas, loop);
 }
 
+// Flame head: a slowly turning faceted head, flat-shaded polygons like the viewer's polygon view
+function previewFlameHead(canvas) {
+  const { w, h } = fitCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const N = 12, M = 16, S = Math.min(w, h) * 0.42;
+  let a = 0;
+  // ellipsoid head, unit-ish: x width, y height, z depth
+  const pt = (i, j) => {
+    const th = Math.PI * i / N, ph = 2 * Math.PI * j / M;
+    return [0.55 * Math.sin(th) * Math.cos(ph), -0.78 * Math.cos(th), 0.45 * Math.sin(th) * Math.sin(ph)];
+  };
+  const rot = (q, cs, sn) => [q[0] * cs + q[2] * sn, q[1], -q[0] * sn + q[2] * cs];
+  const L = [-0.45, -0.55, 0.7], Ln = Math.hypot(...L).valueOf();
+  const dark = [36, 21, 53], warm = [232, 195, 160];
+  function draw() {
+    ctx.fillStyle = '#241531'; ctx.fillRect(0, 0, w, h);
+    const cs = Math.cos(a), sn = Math.sin(a), faces = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+      const corners = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)];
+      const r = corners.map(q => rot(q, cs, sn));
+      const cz = (r[0][2] + r[1][2] + r[2][2] + r[3][2]) / 4;
+      const c = pt(i + 0.5, j + 0.5);
+      const n = [c[0] / 0.3025, c[1] / 0.6084, c[2] / 0.2025];
+      const nl = Math.hypot(...n) || 1;
+      const nr = rot([n[0] / nl, n[1] / nl, n[2] / nl], cs, sn);
+      const b = Math.max(0, (nr[0] * L[0] + nr[1] * L[1] + nr[2] * L[2]) / Ln);
+      faces.push({ r, cz, b });
+    }
+    faces.sort((p, q) => p.cz - q.cz);
+    for (const f of faces) {
+      if (f.cz < -0.2) continue; // skip the back of the head
+      const t = 0.12 + 0.88 * f.b;
+      const col = dark.map((d, k) => Math.round(d + (warm[k] - d) * t));
+      ctx.beginPath();
+      f.r.forEach((q, k) => {
+        const x = w / 2 + q[0] * S, y = h / 2 + q[1] * S;
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(36,21,49,0.7)'; ctx.lineWidth = 0.6; ctx.stroke();
+    }
+  }
+  function loop() {
+    if (!canvas._previewHandle.visible) { canvas._previewHandle.running = false; return; }
+    draw();
+    a += 0.01;
+    requestAnimationFrame(loop);
+  }
+  registerPreview(canvas, loop);
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   const mf = document.querySelector('[data-preview="minefield"]');
   const bb = document.querySelector('[data-preview="bouncing-balls"]');
@@ -350,4 +403,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const fm = document.querySelector('[data-preview="fourier-mellin"]');
   if (fm) previewFourierMellin(fm);
+
+  const fh = document.querySelector('[data-preview="flame-head"]');
+  if (fh) previewFlameHead(fh);
 });
