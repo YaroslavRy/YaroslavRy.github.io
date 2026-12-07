@@ -266,7 +266,7 @@
   function resize() {
     const w = view.clientWidth, h = view.clientHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h;
-    camera.setViewOffset(w, h, w * 0.2, 0, w, h); camera.updateProjectionMatrix();
+    camera.setViewOffset(w, h, 152, 0, w, h); // panel is 304px wide with its margins: centre the head in the space left of it camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize); resize();
   (function loop() { renderer.render(scene, camera); requestAnimationFrame(loop); })();
