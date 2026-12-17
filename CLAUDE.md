@@ -16,3 +16,4 @@ Do not commit or push unless the user asks. Keep edits to files in the repo; do 
 - `projects/fourier-mellin/` — Fourier–Mellin explainer.
 - `projects/light-and-form/` — Light & Form viewer; compact GNM data lives in `gnm-compact/`.
 - `projects/gnm-head/` — browser GNM head (zoom, detail levels, presets, lighting).
+- `projects/shadow-hand/` — Shadow Hand teleoperation write-up; media is rendered by `python -m shadow_hand.media` in the shadow-hand repo and copied into `media/`.

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow Hand Teleoperation — Yaroslav Ry</title>
+<meta name="description" content="A webcam drives a simulated Shadow Dexterous Hand in MuJoCo: hand tracking, retargeting, tactile sensing and a self-calibrating control loop.">
+<meta property="og:title" content="Shadow Hand Teleoperation">
+<meta property="og:description" content="A webcam drives a simulated 24-joint robot hand, with tactile sensors and a self-calibrating control loop.">
+<meta property="og:image" content="https://yaroslavry.github.io/projects/shadow-hand/media/poster.jpg">
+<meta property="og:type" content="article">
+<link rel="icon" href="../../assets/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="../../css/main.css" rel="stylesheet">
+<style>
+/* ---------- page-specific additions (uses the site's tokens) ---------- */
+.project-head { padding-top: var(--space-3); }
+.project-head .lede { max-width: 68ch; color: var(--text-muted); }
+.links { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: var(--space-2); }
+
+.hero { margin: var(--space-3) auto var(--space-2); }
+.hero video, figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-deep); }
+figure { margin: var(--space-2) 0 var(--space-3); }
+figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); padding-top: 0.6rem; max-width: 90ch; }
+
+.block { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.block h2 { font-size: clamp(1.1rem, 2vw, 1.35rem); margin-bottom: var(--space-1); }
+.block p { max-width: 68ch; color: var(--text-muted); font-size: 0.95rem; }
+.block p strong { color: var(--text); font-weight: 500; }
+
+.pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: var(--space-2) 0; font-family: var(--font-mono); font-size: 0.76rem; }
+.pipeline span { border: 1px solid var(--line); background: var(--bg-deep); color: var(--text); padding: 0.35rem 0.6rem; border-radius: var(--radius); }
+.pipeline i { color: var(--accent); font-style: normal; }
+
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-3); align-items: start; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); margin: var(--space-2) 0; }
+.fact { border: 1px solid var(--line); background: var(--bg-deep); padding: 0.8rem 1rem; border-radius: var(--radius); }
+.fact b { display: block; font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; color: var(--text); }
+.fact span { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); }
+.wip { display: inline-block; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent-dim); padding: 0.1rem 0.45rem; border-radius: var(--radius); margin-left: 0.5rem; vertical-align: middle; }
+.project-note { border-left: 2px solid var(--accent-dim); padding: 0.2rem 0 0.2rem var(--space-2); color: var(--text-muted); font-size: 0.9rem; max-width: 68ch; margin: var(--space-2) 0; }
+.project-foot { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-faint); padding: var(--space-3) 0 var(--space-4); }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html">yaroslav<span class="dot">.</span>lab</a>
+    <ul>
+      <li><a href="../../index.html">Specimens</a></li>
+      <li><a href="../../bio.html">Bio</a></li>
+      <li><a href="../../gallery.html">Gallery</a></li>
+      <li><a href="../../graph.html">Graph</a></li>
+      <li><a href="https://corvie.ai" target="_blank" rel="noopener">Blog</a></li>
+      <li><a href="https://github.com/YaroslavRy">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="wrap project-head">
+  <a class="back" href="../../index.html" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-faint)">← specimens</a>
+  <h1>Shadow Hand Teleoperation</h1>
+  <p class="lede">A webcam drives a simulated Shadow Dexterous Hand. Your hand pose is tracked, retargeted to the robot's 24 joints (20 actuators, wrist included) and simulated in MuJoCo. Tactile sensors report what the fingers touch, and a self-calibration loop learns to correct the retargeting.</p>
+  <div class="links">
+    <a class="btn" href="https://github.com/YaroslavRy/shadow-hand" target="_blank" rel="noopener">Code on GitHub</a>
+    <a class="btn" href="https://huggingface.co/spaces/ErickCrick/ShadowHandTeleop" target="_blank" rel="noopener">Try it on Hugging Face</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <figure class="hero">
+    <video src="media/shadow-hand-demo.mp4" poster="media/poster.jpg" autoplay muted loop playsinline controls preload="metadata"
+           aria-label="The simulated robot hand follows a recorded human hand, touches a hanging ball, and the tactile and calibration dashboards update"></video>
+    <figcaption>A recorded hand session replayed through the full pipeline. Left: the robot in MuJoCo, touching a hanging ball. Right, top: the tactile dashboard, with 13 contact channels on fingertips, finger pads and palm. Right, bottom: self-calibration, with your skeleton (white) against the robot's (magenta), the pose loss, and every gain and bias it tunes.</figcaption>
+  </figure>
+
+  <section class="block">
+    <h2>What it does</h2>
+    <div class="pipeline" aria-label="Pipeline">
+      <span>webcam</span><i>→</i><span>MediaPipe: 21 keypoints</span><i>→</i><span>retargeting: joint angles</span><i>→</i><span>MuJoCo Shadow Hand</span><i>→</i><span>tactile sensors</span>
+    </div>
+    <p>MediaPipe finds 21 landmarks on your hand in each camera frame. A retargeting step turns them into curl, spread and thumb signals, then into targets for the robot's actuators. The hand is the <strong>Shadow Dexterous Hand</strong> model from MuJoCo Menagerie. The simulation runs at the camera's frame rate, with a ball on a thread to grab.</p>
+    <div class="facts">
+      <div class="fact"><b>21</b><span>tracked keypoints</span></div>
+      <div class="fact"><b>24</b><span>robot joints</span></div>
+      <div class="fact"><b>13</b><span>tactile channels</span></div>
+      <div class="fact"><b>30 fps</b><span>closed loop</span></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Tactile sensing</h2>
+    <div class="two">
+      <div>
+        <p>Touch sensors on the five fingertips, five finger pads and three palm regions measure contact force at every step. The dashboard shows the total contact over time, contact per finger, a map of the hand, and each raw channel.</p>
+        <p>It runs in its own process, so drawing never slows the control loop, and it renders natively on Retina displays.</p>
+      </div>
+      <figure>
+        <img src="media/tactile-panel.png" alt="Tactile diagnostics dashboard: stat tiles, contact over time, contact by finger, a tactile map of the hand and per-channel bars" loading="lazy">
+        <figcaption>The moment of strongest contact in the session.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Self-calibration <span class="wip">work in progress</span></h2>
+    <p>Every hand is different, and a fixed mapping from your hand to the robot's never fits exactly. The system closes a second loop: it measures the robot's pose the same way it measures yours, compares the two, and tunes the retargeting while you hold still.</p>
+    <figure>
+      <img src="media/self-calibration-loop.svg" alt="Diagram of the loop: camera, pose estimation, controller, robot hand, robot pose, loss between the two poses, calibration controller, adjusted parameters" loading="lazy">
+    </figure>
+    <div class="two">
+      <div>
+        <p>The comparison uses features that don't change with position, rotation, scale or bone length: how much each finger curls, how far the fingers spread, and thumb opposition. A <strong>spring–damper controller</strong> moves a gain and a bias for each retargeting signal toward lower loss, with springs pulling back to the defaults. It learns only when both hands are still, and it stops pushing against a joint that's already at its limit.</p>
+        <p>Replaying a recorded session five times with the ball removed, the calibrated robot ends with <strong>16% lower pose loss</strong> than an uncalibrated copy running on the same frames. All parameters stay within 20% of their defaults. In the single pass in the video, with the ball in the way, the gain is about 7%.</p>
+        <p class="project-note">Next: pause learning while a finger is touching something, use MediaPipe's metric 3D landmarks for better depth, and try other robot hands through the same interface.</p>
+      </div>
+      <figure>
+        <img src="media/calibration-panel.png" alt="Self-calibration panel: pose loss, comparison with the uncalibrated twin, skeleton springs, loss over time, and gain and bias per signal" loading="lazy">
+        <figcaption>The calibration panel. Each spring connects a point on your skeleton to the same point on the robot's.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <p class="project-foot">Python · MediaPipe · MuJoCo · Pillow / OpenCV dashboards · browser build with MuJoCo WASM · MIT licence</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; width:100%;">
+    <span>© 2026</span>
+    <a href="https://github.com/YaroslavRy">github.com/YaroslavRy</a>
+  </div>
+</footer>
+
+</body>
+</html>
