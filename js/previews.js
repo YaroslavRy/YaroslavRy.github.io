@@ -430,7 +430,7 @@ function previewFlameHead(canvas) {
 document.addEventListener('DOMContentLoaded', function () {
   const mf = document.querySelector('[data-preview="minefield"]');
   const bb = document.querySelector('[data-preview="bouncing-balls"]');
-  const ca = document.querySelector('[data-preview="cellular-automaton"]');
+  const ca = document.querySelector('[data-preview="glyphs"]');
   const ns = document.querySelector('[data-preview="neuron-sim"]');
 
   if (mf) previewMinefield(mf);
