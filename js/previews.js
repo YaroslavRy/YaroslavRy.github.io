@@ -337,6 +337,96 @@ function previewFourierMellin(canvas) {
   registerPreview(canvas, loop);
 }
 
+// Flame head: the female FLAME mesh, turning slowly, flat-shaded and depth-tested (no sorting, so no flicker)
+function previewFlameHead(canvas) {
+  const { w, h } = fitCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const bw = Math.max(2, Math.round(w)), bh = Math.max(2, Math.round(h));
+  const off = document.createElement('canvas'); off.width = bw; off.height = bh;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(bw, bh), px = img.data;
+  const zb = new Float32Array(bw * bh);
+  let P = null, T = null, NRM = null, XC = 0, YC = 0, S = 1, a = 0;
+  fetch('projects/flame-head/mesh_female.json').then(r => r.json()).then(d => {
+    P = d.pos; T = d.idx;
+    const nv = P.length / 3;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < nv; i++) {
+      const x = P[3 * i], y = P[3 * i + 1];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    XC = (x0 + x1) / 2; YC = (y0 + y1) / 2; S = bh * 0.82 / (y1 - y0);
+    const nt = T.length / 3;
+    NRM = new Float32Array(nt * 3);
+    for (let t = 0; t < nt; t++) {
+      const i0 = T[3 * t] * 3, i1 = T[3 * t + 1] * 3, i2 = T[3 * t + 2] * 3;
+      const ux = P[i1] - P[i0], uy = P[i1 + 1] - P[i0 + 1], uz = P[i1 + 2] - P[i0 + 2];
+      const vx = P[i2] - P[i0], vy = P[i2 + 1] - P[i0 + 1], vz = P[i2 + 2] - P[i0 + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      NRM[3 * t] = nx / l; NRM[3 * t + 1] = ny / l; NRM[3 * t + 2] = nz / l;
+    }
+  });
+  const L = [-0.45, -0.55, 0.7], Ln = Math.hypot(L[0], L[1], L[2]);
+  const dark = [36, 21, 53], warm = [232, 195, 160];
+  const bg = [36, 21, 53];
+  let rx = null, ry = null, rz = null;
+  function draw() {
+    if (!P) { ctx.fillStyle = '#241531'; ctx.fillRect(0, 0, w, h); return; }
+    const cs = Math.cos(a), sn = Math.sin(a), nv = P.length / 3;
+    if (!rx) { rx = new Float32Array(nv); ry = new Float32Array(nv); rz = new Float32Array(nv); }
+    for (let i = 0; i < nv; i++) {
+      const x = P[3 * i] - XC, y = P[3 * i + 1] - YC, z = P[3 * i + 2];
+      rx[i] = x * cs + z * sn; ry[i] = y; rz[i] = -x * sn + z * cs;
+    }
+    for (let i = 0; i < bw * bh; i++) { px[4 * i] = bg[0]; px[4 * i + 1] = bg[1]; px[4 * i + 2] = bg[2]; px[4 * i + 3] = 255; zb[i] = -1e9; }
+    const hw = bw / 2, hh = bh / 2;
+    for (let t = 0; t < T.length / 3; t++) {
+      const nx = NRM[3 * t] * cs + NRM[3 * t + 2] * sn;
+      const ny = NRM[3 * t + 1];
+      const nz = -NRM[3 * t] * sn + NRM[3 * t + 2] * cs;
+      if (nz <= 0) continue; // back-facing
+      const b = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / Ln);
+      const k = 0.12 + 0.88 * b;
+      const cr = Math.round(dark[0] + (warm[0] - dark[0]) * k), cg = Math.round(dark[1] + (warm[1] - dark[1]) * k), cb = Math.round(dark[2] + (warm[2] - dark[2]) * k);
+      const i0 = T[3 * t], i1 = T[3 * t + 1], i2 = T[3 * t + 2];
+      const X0 = hw + rx[i0] * S, Y0 = hh - ry[i0] * S, Z0 = rz[i0];
+      const X1 = hw + rx[i1] * S, Y1 = hh - ry[i1] * S, Z1 = rz[i1];
+      const X2 = hw + rx[i2] * S, Y2 = hh - ry[i2] * S, Z2 = rz[i2];
+      const minX = Math.max(0, Math.floor(Math.min(X0, X1, X2))), maxX = Math.min(bw - 1, Math.ceil(Math.max(X0, X1, X2)));
+      const minY = Math.max(0, Math.floor(Math.min(Y0, Y1, Y2))), maxY = Math.min(bh - 1, Math.ceil(Math.max(Y0, Y1, Y2)));
+      const den = (Y1 - Y2) * (X0 - X2) + (X2 - X1) * (Y0 - Y2);
+      if (Math.abs(den) < 1e-9) continue;
+      for (let y = minY; y <= maxY; y++) {
+        const py = y + 0.5;
+        for (let x = minX; x <= maxX; x++) {
+          const pxx = x + 0.5;
+          const l0 = ((Y1 - Y2) * (pxx - X2) + (X2 - X1) * (py - Y2)) / den;
+          const l1 = ((Y2 - Y0) * (pxx - X2) + (X0 - X2) * (py - Y2)) / den;
+          const l2 = 1 - l0 - l1;
+          if (l0 < -0.002 || l1 < -0.002 || l2 < -0.002) continue;
+          const z = l0 * Z0 + l1 * Z1 + l2 * Z2;
+          const id = y * bw + x;
+          if (z > zb[id]) {
+            zb[id] = z; const o = 4 * id;
+            px[o] = cr; px[o + 1] = cg; px[o + 2] = cb;
+          }
+        }
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(off, 0, 0, w, h);
+  }
+  function loop() {
+    if (!canvas._previewHandle.visible) { canvas._previewHandle.running = false; return; }
+    draw();
+    a += 0.008;
+    requestAnimationFrame(loop);
+  }
+  registerPreview(canvas, loop);
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   const mf = document.querySelector('[data-preview="minefield"]');
   const bb = document.querySelector('[data-preview="bouncing-balls"]');
@@ -350,4 +440,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const fm = document.querySelector('[data-preview="fourier-mellin"]');
   if (fm) previewFourierMellin(fm);
+
+  const fh = document.querySelector('[data-preview="flame-head"]');
+  if (fh) previewFlameHead(fh);
 });
