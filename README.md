@@ -10,7 +10,7 @@ bio.html                       About page (placeholder content — see below)
 gallery.html                   Image gallery (empty state until you add photos)
 graph.html                     Obsidian-style knowledge graph (placeholder demo data)
 projects/
-  cellular-automaton/          Glyph Animation — random glyphs with fading trails
+  glyphs/                      Work in progress (glyph animation) — random glyphs with fading trails
   minefield/                   Specimen 02 — minesweeper via 2D convolution
   bouncing-balls/              Elastic collision sandbox (hidden from homepage)
 neuronJS/                      Specimen 04 — spiking neuron network (WebGL, scales to 1000s)
