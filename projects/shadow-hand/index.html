@@ -20,6 +20,8 @@
 .links { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: var(--space-2); }
 
 .hero { margin: var(--space-3) auto var(--space-2); }
+.yt { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg-deep); }
+.yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .hero video, figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-deep); }
 figure { margin: var(--space-2) 0 var(--space-3); }
 figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); padding-top: 0.6rem; max-width: 90ch; }
@@ -71,6 +73,15 @@ figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6
 </header>
 
 <main class="wrap">
+
+  <figure class="hero">
+    <div class="yt">
+      <iframe src="https://www.youtube-nocookie.com/embed/Va3_z57CZOg?rel=0" title="Shadow dexterous robotic hand, MuJoCo, pose estimation prototype"
+              loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    </div>
+    <figcaption>The live prototype: webcam hand tracking (left) driving the simulated Shadow Hand in MuJoCo, with the actuator targets on the right. <a href="https://youtu.be/Va3_z57CZOg" target="_blank" rel="noopener">Watch on YouTube</a></figcaption>
+  </figure>
 
   <figure class="hero">
     <video src="media/shadow-hand-demo.mp4" poster="media/poster.jpg" autoplay muted loop playsinline controls preload="metadata"
