@@ -29,7 +29,7 @@
     <div class="label">Visuals</div>
     <h1>Gallery</h1>
     <p style="color:var(--text-muted); max-width:60ch; margin-bottom:var(--space-2);">
-      Simulation renders and screenshots.
+      Artwork and visuals.
     </p>
 
     <!--
@@ -41,6 +41,22 @@
     -->
 
     <div class="gallery-grid" id="gallery-grid">
+      <figure>
+        <img src="assets/gallery/she-is-a-journey.png" alt="A journey of her — artwork by Yaroslav Ry" loading="lazy">
+        <!-- Link time: change t=0s to the second "who could deny you were the one who…" starts (e.g. t=245s). -->
+        <figcaption>A journey of her — soundtrack: TOOL, Wings Pt 2 ·
+          <a class="gallery-link" href="https://www.youtube.com/watch?v=BuYMJz_EACI&amp;t=0s" target="_blank" rel="noopener">listen from “who could deny…” ↗</a>
+        </figcaption>
+        <!-- RCA Records upload, Pt 2 only. data-start = second to begin at. YouTube often refuses
+             long jumps into music videos on other sites; if the jump stalls, the bar plays from 0:00. -->
+        <div class="yt-bar" data-video="BuYMJz_EACI" data-start="0">
+          <div class="yt-bar__video"><div class="yt-bar__mount"></div></div>
+          <button class="yt-bar__play" type="button" aria-label="Play" disabled>▶</button>
+          <span class="yt-bar__time">0:00</span>
+          <input class="yt-bar__seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Seek" disabled>
+          <span class="yt-bar__dur">--:--</span>
+        </div>
+      </figure>
       <!-- EDIT ME: example entries — replace src + caption, add more, or delete -->
       <!--
       <figure>
@@ -68,6 +84,101 @@
   const grid = document.getElementById('gallery-grid');
   const empty = document.getElementById('gallery-empty');
   if (grid.querySelector('figure')) empty.style.display = 'none';
+</script>
+
+<script>
+  // Thin music bar: our own controls driving a small YouTube player (IFrame API).
+  (function () {
+    const bars = document.querySelectorAll('.yt-bar');
+    if (!bars.length) return;
+
+    const fmt = s => {
+      s = Math.max(0, Math.floor(s || 0));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    };
+
+    function setup(bar) {
+      const start = parseFloat(bar.dataset.start) || 0;
+      const btn = bar.querySelector('.yt-bar__play');
+      const seek = bar.querySelector('.yt-bar__seek');
+      const time = bar.querySelector('.yt-bar__time');
+      const dur = bar.querySelector('.yt-bar__dur');
+      let dragging = false;
+      // Music videos refuse to play when the player is created with a `start` setting,
+      // so we start from 0 muted and jump to the start point on the first play.
+      let begun = false;
+      let pending = start;
+
+      const player = new YT.Player(bar.querySelector('.yt-bar__mount'), {
+        host: 'https://www.youtube-nocookie.com',
+        videoId: bar.dataset.video,
+        playerVars: { controls: 0, rel: 0, playsinline: 1, disablekb: 1 },
+        events: {
+          onReady() {
+            btn.disabled = false;
+            seek.disabled = false;
+            time.textContent = fmt(start);
+            seek.value = start;
+          },
+          onStateChange(e) {
+            if (e.data === YT.PlayerState.PLAYING && !begun) {
+              begun = true;
+              if (pending) {
+                const target = pending;
+                player.seekTo(target, true);
+                // Watchdog: if the jump hasn't started playing within 5 s, go back to the start.
+                setTimeout(() => {
+                  const stuck = player.getPlayerState() !== YT.PlayerState.PAUSED &&
+                                player.getCurrentTime() < target + 1;
+                  if (stuck) { player.seekTo(0, true); player.playVideo(); }
+                }, 5000);
+              }
+              player.unMute();
+            }
+            const playing = e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING;
+            btn.textContent = playing ? '❚❚' : '▶';
+            btn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+          },
+          onError() {
+            bar.classList.add('yt-bar--error');
+            time.innerHTML = '<a href="https://www.youtube.com/watch?v=' + bar.dataset.video +
+              '&t=' + Math.floor(start) + 's" target="_blank" rel="noopener">play on YouTube ↗</a>';
+          }
+        }
+      });
+
+      btn.addEventListener('click', () => {
+        const s = player.getPlayerState();
+        if (s === YT.PlayerState.PLAYING || s === YT.PlayerState.BUFFERING) player.pauseVideo();
+        else {
+          if (!begun) player.mute();
+          player.playVideo();
+        }
+      });
+      seek.addEventListener('input', () => { dragging = true; time.textContent = fmt(seek.value); });
+      seek.addEventListener('change', () => {
+        dragging = false;
+        if (begun) player.seekTo(parseFloat(seek.value), true);
+        else pending = parseFloat(seek.value);
+      });
+
+      setInterval(() => {
+        if (!player.getDuration) return;
+        const d = player.getDuration();
+        if (d) { seek.max = d; dur.textContent = fmt(d); }
+        if (begun && !dragging && player.getPlayerState() === YT.PlayerState.PLAYING) {
+          const t = player.getCurrentTime();
+          seek.value = t;
+          time.textContent = fmt(t);
+        }
+      }, 250);
+    }
+
+    window.onYouTubeIframeAPIReady = () => bars.forEach(setup);
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+  })();
 </script>
 
 </body>
