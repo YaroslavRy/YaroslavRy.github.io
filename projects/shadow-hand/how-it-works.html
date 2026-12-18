@@ -22,6 +22,11 @@ main.with-toc > :not(.toc) { grid-column: 2; min-width: 0; }
 .toc a.on { color: var(--accent); border-left-color: var(--accent); }
 @media (max-width: 960px) { main.with-toc { display: block; } .toc { display: none; } }
 .toc .toc-ext { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.ctl { display: flex; flex-wrap: wrap; gap: .6rem 1.6rem; align-items: center; margin: var(--space-2) 0 0; font-family: var(--font-mono); font-size: .74rem; color: var(--text-muted); }
+.ctl label { display: inline-flex; align-items: center; gap: .5rem; }
+.ctl input[type="range"] { width: 130px; accent-color: var(--accent); }
+.ctl output { color: var(--text); min-width: 3.2em; display: inline-block; }
+.ctl .mode-switch button { font-size: .7rem; }
 .block { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 .block h2 { font-size: clamp(1.1rem, 2vw, 1.35rem); margin-bottom: var(--space-1); }
 .block h2 small { font-family: var(--font-mono); font-size: .7rem; color: var(--text-faint); letter-spacing: .1em; margin-right: .6rem; }
@@ -119,8 +124,14 @@ svg .dash { stroke-dasharray: 5 4; }
   <h2><small>03</small>Curl: chord against path</h2>
   <p>How bent is a finger? Compare the <strong>straight-line distance</strong> from knuckle to tip (the chord) with the <strong>length along the bones</strong> (the path). A straight finger has chord = path. Bending shortens the chord, but bones don't stretch, so the path stays the same. The ratio doesn't depend on hand size or distance from the camera.</p>
   <div class="eq">curl = clip( 2 · (1 − |tip − mcp| / (|pip − mcp| + |dip − pip| + |tip − dip|)), 0, 1 )</div>
-  <div class="fig"><svg viewBox="0 0 1000 300" id="curl"></svg></div>
-  <p>One curl value drives two motors per finger: J3 = 1.57·curl (0 to 90°) and J0 = 3.14·curl (J2 + J1, 0 to 180°). The ×2 means curl already reaches 1 once the chord is half the path.</p>
+  <div class="ctl" role="group" aria-label="Bend the finger">
+    <label>knuckle (MCP) <input type="range" id="cMcp" min="0" max="90" value="35"><output id="cMcpV"></output></label>
+    <label>middle (PIP) <input type="range" id="cPip" min="0" max="110" value="45"><output id="cPipV"></output></label>
+    <label>tip (DIP) <input type="range" id="cDip" min="0" max="80" value="30"><output id="cDipV"></output></label>
+    <div class="mode-switch" id="cPre"><button data-p="0,0,0">straight</button><button data-p="35,45,30" class="active">half</button><button data-p="80,100,70">fist</button><button data-p="0,90,70">hook</button></div>
+  </div>
+  <div class="fig"><svg viewBox="0 0 1000 360" id="curl"></svg></div>
+  <p>Drag the sliders: the chord (dashed) shortens while the path stays the same, and curl rises. The curve shows curl over the whole bend, in the proportions you set; the dot is where you are. The robot finger on the right is what that curl value commands. One curl value drives two motors per finger: J3 = 1.57·curl (0 to 90°) and J0 = 3.14·curl (J2 + J1, 0 to 180°). The ×2 means curl already reaches 1 once the chord is half the path.</p>
 </section>
 
 <!-- ======================================================= 4 -->
@@ -232,25 +243,73 @@ const arrowDefs = svg => { svg.insertAdjacentHTML('afterbegin', '<defs><marker i
   txt(s, ox - 40, 430, 'ring = joint · J2+J1 share one motor (J0)', 'f'); txt(s, ox - 40, 446, 'through a fixed tendon', 'f');
 })();
 
-/* ---------- 03 curl ---------- */
+/* ---------- 03 curl (interactive) ---------- */
 (() => {
   const s = document.getElementById('curl');
-  const finger = (x0, y0, angs, L, title, n) => {
-    let p = [[x0, y0]], a = -Math.PI / 2;
-    angs.forEach((d, k) => { a += d; const q = p[k]; p.push([q[0] + L[k] * Math.cos(a), q[1] + L[k] * Math.sin(a)]); });
-    poly(s, p, 'hum'); p.forEach(q => dot(s, q, 4.5, '#EDE3EC'));
-    el(s, 'line', { x1: p[0][0], y1: p[0][1], x2: p[3][0], y2: p[3][1], class: 'lna dash' });
-    const path = L.reduce((a, b) => a + b), chord = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1]);
-    const c = Math.max(0, Math.min(1, 2 * (1 - chord / path)));
-    txt(s, x0 - 20, 270, title, 'h');
-    txt(s, x0 - 20, 290, `chord/path = ${(chord / path).toFixed(2)} → curl = ${c.toFixed(2)}`, 'a');
-    ['mcp', 'pip', 'dip', 'tip'].forEach((nm, k) => txt(s, p[k][0] + 9, p[k][1] + 4, nm, 'f'));
+  const L = [82, 57, 45];                       // human bone lengths (px): mcp→pip, pip→dip, dip→tip
+  const RL = [72, 45, 40];                      // robot bone lengths (px)
+  const ids = ['cMcp', 'cPip', 'cDip'], inp = ids.map(i => document.getElementById(i));
+  const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+  const chain = (x0, y0, angs, lens) => {       // bends clockwise from pointing up
+    const p = [[x0, y0]]; let a = -Math.PI / 2;
+    angs.forEach((d, k) => { a += d; const q = p[k]; p.push([q[0] + lens[k] * Math.cos(a), q[1] + lens[k] * Math.sin(a)]); });
+    return p;
   };
-  const L = [55, 38, 30];
-  finger(120, 230, [0, 0, 0], L, 'straight', 0);
-  finger(420, 230, [0.45, 0.45, 0.45], L, 'half bent', 1);
-  finger(720, 230, [1.15, 1.2, 0.95], L, 'fist', 2);
-  txt(s, 980, 30, '– – chord   ── path (bones)', 'f', 'end');
+  const curlOf = angs => {
+    const p = chain(0, 0, angs, L), path = L[0] + L[1] + L[2], chord = Math.hypot(p[3][0], p[3][1]);
+    return { p, path, chord, ratio: chord / path, curl: Math.max(0, Math.min(1, 2 * (1 - chord / path))) };
+  };
+  function draw() {
+    const a = inp.map(i => rad(+i.value));
+    ids.forEach((id, k) => document.getElementById(id + 'V').textContent = inp[k].value + '°');
+    s.replaceChildren();
+    // ---- human finger ----
+    txt(s, 30, 28, 'Your finger', 'h');
+    const c = curlOf(a), ox = 150, oy = 270, p = c.p.map(([x, y]) => [x + ox, y + oy]);
+    el(s, 'line', { x1: ox - 70, y1: oy, x2: ox + 20, y2: oy, class: 'grid' });
+    poly(s, p, 'hum'); p.forEach(q => dot(s, q, 5, '#EDE3EC'));
+    el(s, 'line', { x1: p[0][0], y1: p[0][1], x2: p[3][0], y2: p[3][1], class: 'lna dash' });
+    ['mcp', 'pip', 'dip', 'tip'].forEach((n, k) => txt(s, p[k][0] + 10, p[k][1] + 4, n, 'f'));
+    txt(s, 30, 318, `path  = ${c.path.toFixed(0)} px   (never changes)`, 't');
+    txt(s, 30, 336, `chord = ${c.chord.toFixed(0)} px`, 'a');
+    // ---- formula, live ----
+    txt(s, 360, 28, 'The numbers', 'h');
+    const rows = [
+      ['chord / path', c.ratio.toFixed(3)],
+      ['1 − chord/path', (1 - c.ratio).toFixed(3)],
+      ['× 2', (2 * (1 - c.ratio)).toFixed(3)],
+      ['clip to 0…1 → curl', c.curl.toFixed(3)],
+    ];
+    rows.forEach(([k, v], i) => { txt(s, 360, 60 + i * 22, k, 'f'); txt(s, 600, 60 + i * 22, v, i === 3 ? 'a' : 't', 'end'); });
+    el(s, 'rect', { x: 360, y: 150, width: 240, height: 10, rx: 2, fill: '#3D2752' });
+    el(s, 'rect', { x: 360, y: 150, width: 240 * c.curl, height: 10, rx: 2, fill: '#C24B86' });
+    // curve: curl over the whole bend, same joint proportions
+    const px = 360, py = 190, pw = 240, ph = 130, tot = a[0] + a[1] + a[2];
+    const dir = tot > 1e-6 ? a.map(v => v / tot) : [1 / 3, 1 / 3, 1 / 3], maxB = rad(280);
+    el(s, 'rect', { x: px, y: py, width: pw, height: ph, fill: 'none', class: 'grid' });
+    const pts = []; for (let i = 0; i <= 80; i++) { const b = maxB * i / 80; pts.push([px + pw * i / 80, py + ph - ph * curlOf(dir.map(d => d * b)).curl]); }
+    poly(s, pts, 'rob');
+    dot(s, [px + pw * Math.min(1, tot / maxB), py + ph - ph * c.curl], 6, '#EDE3EC');
+    txt(s, px, py + ph + 16, 'total bend 0° → 280°', 'f'); txt(s, px - 6, py + 8, '1', 'f', 'end'); txt(s, px - 6, py + ph, '0', 'f', 'end');
+    txt(s, px, py - 8, `curl vs. bend (now ${deg(tot).toFixed(0)}°)`, 'f');
+    // ---- robot finger ----
+    txt(s, 680, 28, 'Robot finger', 'h');
+    const j3 = Math.min(1.57, 1.57 * c.curl), j0 = Math.min(3.14, 3.14 * c.curl);
+    const r = chain(0, 0, [j3, j0 / 2, j0 / 2], RL).map(([x, y]) => [x + 800, y + 270]);
+    el(s, 'line', { x1: 730, y1: 270, x2: 820, y2: 270, class: 'grid' });
+    poly(s, r, 'rob'); r.slice(0, 3).forEach(q => el(s, 'circle', { cx: q[0], cy: q[1], r: 6, fill: '#241531', stroke: '#C24B86', 'stroke-width': 2 }));
+    dot(s, r[3], 4, '#C24B86');
+    txt(s, 680, 300, `J3 = 1.57 · curl = ${j3.toFixed(2)} rad (${deg(j3).toFixed(0)}°)`, 'a');
+    txt(s, 680, 318, `J0 = 3.14 · curl = ${j0.toFixed(2)} rad = J2 + J1`, 'a');
+    txt(s, 680, 336, 'J2/J1 split drawn equal; in MuJoCo the tendon', 'f');
+    txt(s, 680, 352, 'and contacts decide it', 'f');
+  }
+  inp.forEach(i => i.addEventListener('input', () => { document.querySelectorAll('#cPre button').forEach(b => b.classList.remove('active')); draw(); }));
+  document.querySelectorAll('#cPre button').forEach(b => b.addEventListener('click', () => {
+    b.dataset.p.split(',').forEach((v, k) => inp[k].value = v);
+    document.querySelectorAll('#cPre button').forEach(x => x.classList.toggle('active', x === b)); draw();
+  }));
+  draw();
 })();
 
 /* ---------- 04 spread ---------- */
