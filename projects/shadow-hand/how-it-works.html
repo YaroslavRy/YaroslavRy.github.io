@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the Shadow Hand works — Yaroslav Ry</title>
+<meta name="description" content="The math and physics behind the Shadow Hand teleoperation: hand geometry, retargeting signals, actuator mapping, servos and touch sensors, in seven schemes.">
+<link rel="icon" href="../../assets/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="../../css/main.css" rel="stylesheet">
+<style>
+.project-head { padding-top: var(--space-3); }
+.project-head .lede { max-width: 70ch; color: var(--text-muted); }
+.block { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.block h2 { font-size: clamp(1.1rem, 2vw, 1.35rem); margin-bottom: var(--space-1); }
+.block h2 small { font-family: var(--font-mono); font-size: .7rem; color: var(--text-faint); letter-spacing: .1em; margin-right: .6rem; }
+.block p, .block li { max-width: 70ch; color: var(--text-muted); font-size: .95rem; }
+.block p strong { color: var(--text); font-weight: 500; }
+.fig { background: var(--bg-deep); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-2); margin: var(--space-2) 0; overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 640px; }
+.eq { font-family: var(--font-mono); font-size: .86rem; color: var(--text); background: var(--bg-deep); border-left: 2px solid var(--accent); padding: .6rem 1rem; margin: var(--space-1) 0; white-space: pre; overflow-x: auto; }
+/* svg text */
+svg text { font-family: 'JetBrains Mono', monospace; font-size: 12px; fill: #BAA2B7; }
+svg .t { fill: #EDE3EC; }
+svg .h { font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; fill: #EDE3EC; }
+svg .a { fill: #C24B86; }
+svg .f { fill: #9C8BB5; font-size: 11px; }
+svg .box { fill: #33204A; stroke: #5E2D6B; stroke-width: 1.5; }
+svg .boxa { fill: #3D1F45; stroke: #C24B86; stroke-width: 1.5; }
+svg .ln { stroke: #8676A0; stroke-width: 1.5; fill: none; }
+svg .lna { stroke: #C24B86; stroke-width: 2; fill: none; }
+svg .hum { stroke: #EDE3EC; stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+svg .rob { stroke: #C24B86; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+svg .grid { stroke: #3D2752; stroke-width: 1; }
+svg .dash { stroke-dasharray: 5 4; }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html">yaroslav<span class="dot">.</span>lab</a>
+    <ul>
+      <li><a href="index.html">← Shadow Hand</a></li>
+      <li><a href="https://github.com/YaroslavRy/shadow-hand">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="wrap project-head">
+  <h1>How the hand works</h1>
+  <p class="lede">From a webcam frame to robot joint torques and touch forces, in seven schemes. Every number here is taken from the code: <code>model.py</code>, <code>settings.py</code> and the MuJoCo model.</p>
+</header>
+
+<main class="wrap">
+
+<!-- ======================================================= 1 -->
+<section class="block">
+  <h2><small>01</small>The whole pipeline, one frame</h2>
+  <p>A single camera frame passes through four transformations. Each one changes what the numbers mean: <strong>pixels → points → signals → angles → torques</strong>. Touch flows back out of the physics.</p>
+  <div class="fig"><svg viewBox="0 0 1000 300">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8676A0"/></marker>
+    <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C24B86"/></marker></defs>
+    <g>
+      <rect class="box" x="10" y="60" width="130" height="80" rx="3"/><text class="h" x="22" y="88">Camera</text><text x="22" y="110">640×480, 30 fps</text><text x="22" y="128">mirrored</text>
+      <rect class="box" x="170" y="60" width="140" height="80" rx="3"/><text class="h" x="182" y="88">MediaPipe</text><text x="182" y="110">21 points (x,y,z)</text><text x="182" y="128">right hand only</text>
+      <rect class="box" x="340" y="60" width="140" height="80" rx="3"/><text class="h" x="352" y="88">Signals</text><text x="352" y="110">13 numbers</text><text x="352" y="128">curl·spread·thumb</text>
+      <rect class="box" x="510" y="60" width="150" height="80" rx="3"/><text class="h" x="522" y="88">Actuator map</text><text x="522" y="110">clip(g·s + b)</text><text x="522" y="128">→ 20 targets (rad)</text>
+      <rect class="box" x="690" y="60" width="140" height="80" rx="3"/><text class="h" x="702" y="88">Smoothing</text><text x="702" y="110">EMA, α = 0.1</text><text x="702" y="128">once per frame</text>
+      <rect class="boxa" x="860" y="40" width="130" height="120" rx="3"/><text class="h" x="872" y="68">MuJoCo</text><text x="872" y="90">20 servos</text><text x="872" y="108">24 joints</text><text x="872" y="126">16 × 2 ms</text><text x="872" y="144">per frame</text>
+      <path class="ln" d="M140 100H168" marker-end="url(#ar)"/><path class="ln" d="M310 100H338" marker-end="url(#ar)"/><path class="ln" d="M480 100H508" marker-end="url(#ar)"/><path class="ln" d="M660 100H688" marker-end="url(#ar)"/><path class="ln" d="M830 100H858" marker-end="url(#ar)"/>
+      <rect class="box" x="860" y="210" width="130" height="70" rx="3"/><text class="h" x="872" y="236">Touch</text><text x="872" y="258">13 sensors (N)</text>
+      <path class="ln" d="M925 160V208" marker-end="url(#ar)"/>
+      <rect class="box" x="690" y="210" width="140" height="70" rx="3"/><text class="h" x="702" y="236">Dashboard</text><text x="702" y="258">tactile panel</text>
+      <path class="ln" d="M860 245H832" marker-end="url(#ar)"/>
+      <path class="lna dash" d="M925 40V18H415V58" marker-end="url(#ara)"/><text class="a" x="520" y="14">self-calibration: robot pose → loss → gain/bias per signal</text>
+      <text class="f" x="22" y="180">pixels</text><text class="f" x="182" y="180">points</text><text class="f" x="352" y="180">unitless 0…1, radians</text><text class="f" x="522" y="180">joint angles (rad)</text><text class="f" x="702" y="180">joint angles (rad)</text>
+    </g>
+  </svg></div>
+</section>
+
+<!-- ======================================================= 2 -->
+<section class="block">
+  <h2><small>02</small>Two skeletons: 21 points vs. 24 joints</h2>
+  <p>MediaPipe gives <strong>positions</strong>: 21 points, with no angles. The robot is defined by <strong>angles</strong>: 24 joints driven by 20 motors. Retargeting bridges the two. The hand is a right hand seen from the back, as in the mirrored camera preview, so the thumb is on the left.</p>
+  <div class="fig"><svg viewBox="0 0 1000 460" id="skel"></svg></div>
+  <ul>
+    <li><strong>Four fingers</strong> have J4, side-to-side spread at the knuckle, and J3, the knuckle bend. J2 and J1 are the two outer joints, and <strong>one</strong> motor (J0) drives their sum through a fixed tendon: q<sub>2</sub> + q<sub>1</sub> = u. This mimics the coupled human fingertip.</li>
+    <li><strong>The little finger</strong> has an extra J5 that cups the palm.</li>
+    <li><strong>The thumb</strong> has five joints: J5 rotation, J4 abduction, J3 hub (held at 0), J2 middle bend and J1 tip bend.</li>
+    <li><strong>The wrist</strong> has two joints: WRJ2 (side to side) and WRJ1 (pitch).</li>
+  </ul>
+</section>
+
+<!-- ======================================================= 3 -->
+<section class="block">
+  <h2><small>03</small>Curl: chord against path</h2>
+  <p>How bent is a finger? Compare the <strong>straight-line distance</strong> from knuckle to tip (the chord) with the <strong>length along the bones</strong> (the path). A straight finger has chord = path. Bending shortens the chord, but bones don't stretch, so the path stays the same. The ratio doesn't depend on hand size or distance from the camera.</p>
+  <div class="eq">curl = clip( 2 · (1 − |tip − mcp| / (|pip − mcp| + |dip − pip| + |tip − dip|)), 0, 1 )</div>
+  <div class="fig"><svg viewBox="0 0 1000 300" id="curl"></svg></div>
+  <p>One curl value drives two motors per finger: J3 = 1.57·curl (0 to 90°) and J0 = 3.14·curl (J2 + J1, 0 to 180°). The ×2 means curl already reaches 1 once the chord is half the path.</p>
+</section>
+
+<!-- ======================================================= 4 -->
+<section class="block">
+  <h2><small>04</small>Spread: a signed angle in the image plane</h2>
+  <p>Spread is the angle between a finger's first bone and the middle finger's first bone, measured in the image plane (x, y; depth is dropped because MediaPipe's z is noisy). The angle is <strong>signed</strong>, so the robot can tell a finger fanning outward from one crossing inward.</p>
+  <div class="eq">spread = atan2( v_mid × v_finger , v_mid · v_finger )      v = MCP → PIP, 2D
+index: sign flipped (it sits on the other side of middle) · middle: not driven, held at 0</div>
+  <div class="fig"><svg viewBox="0 0 1000 300" id="spread"></svg></div>
+  <p>Targets: FFJ4, RFJ4 = −0.9·spread, and LFJ4 = −0.45·spread. All are clipped to ±0.34 rad (±19.5°), which is the robot's knuckle limit. The minus sign comes from the joint axis in the MJCF (0 −1 0).</p>
+</section>
+
+<!-- ======================================================= 5 -->
+<section class="block">
+  <h2><small>05</small>Thumb: one distance and three angles</h2>
+  <p>The thumb moves in 3D more than any finger, so it gets four signals:</p>
+  <div class="eq">oppose    = 1 − |thumb tip(4) − pinky MCP(17)| / (1.5 · palm width |5 − 17|)   → THJ5 = clip(4.0·s − 0.5, ±1.05)
+abduct    = ∠( wrist→index MCP , thumb 1→2 )                              → THJ4 = clip(1.5·s − 0.2, 0…1.22)
+mid bend  = ∠( bone 1→2 , bone 2→3 )                                        → THJ2 = clip(2.0·s, ±0.70)
+tip bend  = ∠( bone 2→3 , bone 3→4 )                                        → THJ1 = clip(2.0·s, −0.26…1.57)</div>
+  <div class="fig"><svg viewBox="0 0 1000 300" id="thumb"></svg></div>
+</section>
+
+<!-- ======================================================= 6 -->
+<section class="block">
+  <h2><small>06</small>From 13 signals to 20 motors</h2>
+  <p>Each motor listens to exactly one signal through a straight line, cut off at the joint's limits:</p>
+  <div class="eq">target = clip( gain · signal + offset , joint limits )</div>
+  <div class="fig"><svg viewBox="0 0 1000 560" id="fan"></svg></div>
+  <div class="fig"><svg viewBox="0 0 1000 260" id="lines"></svg></div>
+  <p>When a target hits a limit, moving the hand further changes nothing; the line goes <strong>flat</strong>. Self-calibration watches for this ("anti-windup"), so it doesn't keep pushing a gain against a wall.</p>
+</section>
+
+<!-- ======================================================= 7 -->
+<section class="block">
+  <h2><small>07</small>Physics: a target angle becomes torque, motion and touch</h2>
+  <p>Each motor is a <strong>position servo</strong>: a spring that pulls the joint toward its target. Its strength is capped, so a finger pressing on the ball stalls instead of passing through it. MuJoCo integrates this 16 times per camera frame.</p>
+  <div class="eq">τ = clip( kp · (u − q), ±F )        kp = 0.4–1.5 for fingers and thumb, 8–10 for the wrist · F = 1 N·m on most finger joints
+I·q̈ = τ − 0.05·q̇ − friction + contact forces      dt = 2 ms · 16 steps ≈ one 33 ms camera frame
+u_frame = 0.1·u_previous + 0.9·u_new            (EMA smoothing between camera frames)</div>
+  <div class="fig"><svg viewBox="0 0 1000 330" id="phys"></svg></div>
+  <p>A <strong>touch sensor</strong> is an invisible ellipsoid (a "site") on a fingertip, finger pad or palm. It reports the sum of the normal contact forces inside its volume, in newtons. There are 13: 5 tips, 5 pads and 3 palm zones. The ball hangs on a thread with two hinges, so it swings like a pendulum when touched.</p>
+</section>
+
+<section class="block">
+  <h2><small>08</small>Where self-calibration plugs in</h2>
+  <p>Calibration doesn't touch the physics or the map. It inserts one correction per signal, <strong>s′ = g·s + b</strong>, just before scheme 06. A spring–damper controller tunes g and b from the pose loss. See the <a href="index.html">project page</a> for the loop diagram and the results.</p>
+</section>
+
+<p class="project-foot" style="font-family:var(--font-mono);font-size:.75rem;color:var(--text-faint);padding:var(--space-3) 0 var(--space-4)">Source: <a href="https://github.com/YaroslavRy/shadow-hand">github.com/YaroslavRy/shadow-hand</a> · shadow_hand/model.py, settings.py, space_assets/shadow_hand/right_hand.xml</p>
+</main>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+function el(svg, tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  svg.appendChild(e); return e;
+}
+const poly = (svg, pts, cls) => el(svg, 'polyline', { points: pts.map(p => p.join(',')).join(' '), class: cls });
+const dot = (svg, [x, y], r, fill) => el(svg, 'circle', { cx: x, cy: y, r, fill });
+const txt = (svg, x, y, s, cls = '', anchor = 'start') => el(svg, 'text', { x, y, class: cls, 'text-anchor': anchor }, s);
+const arrowDefs = svg => { svg.insertAdjacentHTML('afterbegin', '<defs><marker id="m' + svg.id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C24B86"/></marker></defs>'); return 'url(#m' + svg.id + ')'; };
+
+/* ---------- 02 skeletons ---------- */
+(() => {
+  const s = document.getElementById('skel');
+  const P = { 0:[200,400], 1:[150,355], 2:[112,305], 3:[90,262], 4:[74,222],
+    5:[160,255], 6:[150,190], 7:[145,148], 8:[142,110], 9:[205,245], 10:[205,175], 11:[205,128], 12:[205,90],
+    13:[245,252], 14:[252,190], 15:[257,150], 16:[260,116], 17:[282,272], 18:[296,225], 19:[304,193], 20:[310,163] };
+  txt(s, 40, 30, 'Human · MediaPipe 21 points', 'h');
+  const chains = [[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20],[5,9,13,17]];
+  chains.forEach(c => poly(s, c.map(i => P[i]), 'hum'));
+  for (const i in P) { dot(s, P[i], 4.5, '#EDE3EC'); txt(s, P[i][0] + 8, P[i][1] + 4, i, 't'); }
+  txt(s, 40, 430, '0 wrist · 1–4 thumb · 5–8 index · 9–12 middle', 'f'); txt(s, 40, 446, '13–16 ring · 17–20 little', 'f');
+  // robot
+  const ox = 560;
+  txt(s, ox - 40, 30, 'Robot · 24 joints, 20 motors', 'h');
+  const R = {}; for (const i in P) R[i] = [P[i][0] + ox - 120, P[i][1]];
+  chains.forEach(c => poly(s, c.map(i => R[i]), 'rob'));
+  const J = [ // [point, label, anchor-side]
+    [0, 'WRJ1 pitch · WRJ2 side', 1],
+    [1, 'THJ5 rotate · THJ4 abduct', -1], [2, 'THJ3 hub (held 0) · THJ2', -1], [3, 'THJ1', -1, 16],
+    [5, 'FFJ4 spread · FFJ3', -1, -10], [6, 'FFJ2 ┐ one motor', -1], [7, 'FFJ1 ┘ FFJ0', -1],
+    [17, 'LFJ5 cup · LFJ4 · LFJ3', 1], [18, 'LFJ2 ┐', 1], [19, 'LFJ1 ┘ LFJ0', 1],
+    [9, '', 0], [10, '', 0], [11, '', 0], [13, '', 0], [14, '', 0], [15, '', 0]];
+  J.forEach(([i, label, side, dy = 0]) => {
+    const [x, y] = R[i];
+    el(s, 'circle', { cx: x, cy: y, r: 6, fill: '#241531', stroke: '#C24B86', 'stroke-width': 2 });
+    if (label) txt(s, x + side * 14, y + 4 + dy, label, side < 0 ? 'a' : 'a', side < 0 ? 'end' : 'start');
+  });
+  [4, 8, 12, 16, 20].forEach(i => dot(s, R[i], 4, '#C24B86'));
+  txt(s, ox + 200, 140, 'MF, RF: same as FF', 'f');
+  txt(s, ox + 200, 158, '(MFJ4 spread held at 0)', 'f');
+  txt(s, ox - 40, 430, 'ring = joint · J2+J1 share one motor (J0)', 'f'); txt(s, ox - 40, 446, 'through a fixed tendon', 'f');
+})();
+
+/* ---------- 03 curl ---------- */
+(() => {
+  const s = document.getElementById('curl');
+  const finger = (x0, y0, angs, L, title, n) => {
+    let p = [[x0, y0]], a = -Math.PI / 2;
+    angs.forEach((d, k) => { a += d; const q = p[k]; p.push([q[0] + L[k] * Math.cos(a), q[1] + L[k] * Math.sin(a)]); });
+    poly(s, p, 'hum'); p.forEach(q => dot(s, q, 4.5, '#EDE3EC'));
+    el(s, 'line', { x1: p[0][0], y1: p[0][1], x2: p[3][0], y2: p[3][1], class: 'lna dash' });
+    const path = L.reduce((a, b) => a + b), chord = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1]);
+    const c = Math.max(0, Math.min(1, 2 * (1 - chord / path)));
+    txt(s, x0 - 20, 270, title, 'h');
+    txt(s, x0 - 20, 290, `chord/path = ${(chord / path).toFixed(2)} → curl = ${c.toFixed(2)}`, 'a');
+    ['mcp', 'pip', 'dip', 'tip'].forEach((nm, k) => txt(s, p[k][0] + 9, p[k][1] + 4, nm, 'f'));
+  };
+  const L = [55, 38, 30];
+  finger(120, 230, [0, 0, 0], L, 'straight', 0);
+  finger(420, 230, [0.45, 0.45, 0.45], L, 'half bent', 1);
+  finger(720, 230, [1.15, 1.2, 0.95], L, 'fist', 2);
+  txt(s, 980, 30, '– – chord   ── path (bones)', 'f', 'end');
+})();
+
+/* ---------- 04 spread ---------- */
+(() => {
+  const s = document.getElementById('spread'); const m = arrowDefs(s);
+  const base = [[140, 240], [200, 232], [255, 238]]; // index, middle, ring MCP
+  const draw = (ox, angs, title, note) => {
+    const v = [[0, -110]];
+    base.forEach(([bx, by], k) => {
+      const a = angs[k], L = 110;
+      const x1 = bx + ox, y1 = by, x2 = x1 + L * Math.sin(a), y2 = y1 - L * Math.cos(a);
+      el(s, 'line', { x1, y1, x2, y2, class: k === 1 ? 'hum' : 'hum', 'stroke-opacity': k === 1 ? 1 : .8 });
+      dot(s, [x1, y1], 4.5, '#EDE3EC');
+      if (k !== 1) {
+        // arc from middle direction to this finger
+        const r = 46, a0 = angs[1];
+        const ax = x1 + r * Math.sin(a0), ay = y1 - r * Math.cos(a0), bx2 = x1 + r * Math.sin(a), by2 = y1 - r * Math.cos(a);
+        el(s, 'line', { x1, y1, x2: x1 + 70 * Math.sin(a0), y2: y1 - 70 * Math.cos(a0), class: 'ln dash' });
+        el(s, 'path', { d: `M${ax},${ay} A${r},${r} 0 0 ${a > a0 ? 1 : 0} ${bx2},${by2}`, class: 'lna', 'marker-end': m });
+      }
+    });
+    txt(s, ox + 120, 275, title, 'h'); txt(s, ox + 120, 293, note, 'a');
+  };
+  draw(0, [-0.32, 0, 0.3], 'fanned out', 'index +, ring + → spread');
+  draw(330, [0, 0, 0], 'parallel', 'all ≈ 0');
+  draw(660, [0.22, 0, -0.2], 'crossed in', 'index −, ring − → crossing');
+  txt(s, 980, 30, 'dashed = middle finger direction', 'f', 'end');
+})();
+
+/* ---------- 05 thumb ---------- */
+(() => {
+  const s = document.getElementById('thumb');
+  const hand = (ox, T, title, note) => {
+    const P = { 0:[200,270], 1:[160,240], 5:[165,150], 9:[205,142], 13:[243,148], 17:[278,165] };
+    const Q = k => [P[k][0] + ox, P[k][1]];
+    poly(s, [Q(5), Q(9), Q(13), Q(17), Q(0), Q(5)], 'hum');
+    poly(s, [Q(0), Q(1), ...T.map(([x, y]) => [x + ox, y])], 'hum');
+    [0, 1, 5, 9, 13, 17].forEach(k => dot(s, Q(k), 4, '#EDE3EC'));
+    T.forEach(([x, y], k) => dot(s, [x + ox, y], 4, '#EDE3EC'));
+    const tip = [T[2][0] + ox, T[2][1]];
+    el(s, 'line', { x1: tip[0], y1: tip[1], x2: Q(17)[0], y2: Q(17)[1], class: 'lna dash' });
+    el(s, 'line', { x1: Q(5)[0], y1: Q(5)[1] - 14, x2: Q(17)[0], y2: Q(17)[1] - 14, class: 'ln' });
+    txt(s, (Q(5)[0] + Q(17)[0]) / 2, Q(5)[1] - 20, 'palm width', 'f', 'middle');
+    const d = Math.hypot(tip[0] - Q(17)[0], tip[1] - Q(17)[1]), pw = Math.hypot(Q(5)[0] - Q(17)[0], Q(5)[1] - Q(17)[1]);
+    txt(s, ox + 120, 292, title, 'h'); txt(s, ox + 200, 292, `oppose = ${(1 - d / (1.5 * pw)).toFixed(2)}`, 'a');
+  };
+  hand(0, [[118,195],[95,160],[80,125]], 'open', '');
+  hand(330, [[150,200],[185,190],[215,200]], 'halfway', '');
+  hand(660, [[175,205],[225,200],[262,180]], 'opposed', '');
+  txt(s, 980, 30, '– – thumb tip (4) → pinky knuckle (17)', 'f', 'end');
+})();
+
+/* ---------- 06 fan-out + lines ---------- */
+const MAP = [
+  ['WRJ2','palm_x',-1.0,0,[-0.524,0.175]], ['WRJ1','palm_z',-0.5,0,[-0.7,0.49]],
+  ['FFJ4','spread_index',-0.9,0,[-0.34,0.34]], ['FFJ3','curl_index',1.57,0,[0,1.57]], ['FFJ0','curl_index',3.14,0,[0,3.14]],
+  ['MFJ4','zero',0,0,[-0.349,0.349]], ['MFJ3','curl_middle',1.57,0,[0,1.57]], ['MFJ0','curl_middle',3.14,0,[0,3.14]],
+  ['RFJ4','spread_ring',-0.9,0,[-0.34,0.34]], ['RFJ3','curl_ring',1.57,0,[0,1.57]], ['RFJ0','curl_ring',3.14,0,[0,3.14]],
+  ['LFJ5','curl_pinky',0.4,0,[0,0.785]], ['LFJ4','spread_pinky',-0.45,0,[-0.34,0.34]], ['LFJ3','curl_pinky',1.57,0,[0,1.57]], ['LFJ0','curl_pinky',3.14,0,[0,3.14]],
+  ['THJ5','thumb_oppose',4.0,-0.5,[-1.05,1.05]], ['THJ4','thumb_abduct',1.5,-0.2,[0,1.22]], ['THJ3','zero',0,0,[-0.209,0.209]],
+  ['THJ2','thumb_mid_bend',2.0,0,[-0.7,0.7]], ['THJ1','thumb_dist_bend',2.0,0,[-0.262,1.57]],
+];
+(() => {
+  const s = document.getElementById('fan');
+  const sigs = [...new Set(MAP.map(m => m[1]))];
+  const ys = i => 40 + i * (500 / (sigs.length - 1));
+  const ya = i => 30 + i * (510 / (MAP.length - 1));
+  txt(s, 140, 18, 'signal', 'h', 'end'); txt(s, 620, 18, 'motor · gain · offset · limits (rad)', 'h');
+  MAP.forEach((m, i) => {
+    const si = sigs.indexOf(m[1]); const held = m[1] === 'zero';
+    el(s, 'path', { d: `M300,${ys(si)} C440,${ys(si)} 440,${ya(i)} 600,${ya(i)}`, class: held ? 'ln dash' : 'lna', 'stroke-opacity': held ? .5 : .75 });
+    txt(s, 612, ya(i) + 4, m[0], 't');
+    txt(s, 670, ya(i) + 4, held ? 'held at 0' : `×${m[2].toFixed(2)}${m[3] ? (m[3] > 0 ? ' +' : ' −') + Math.abs(m[3]) : ''}`, held ? 'f' : 'a');
+    txt(s, 790, ya(i) + 4, `[${m[4][0]}, ${m[4][1]}]`, 'f');
+  });
+  sigs.forEach((n, i) => { el(s, 'circle', { cx: 300, cy: ys(i), r: 5, fill: '#EDE3EC' }); txt(s, 288, ys(i) + 4, n, 't', 'end'); });
+})();
+(() => {
+  const s = document.getElementById('lines');
+  const plots = [['FFJ3', 'curl 0…1'], ['FFJ0', 'curl 0…1'], ['THJ5', 'oppose −0.2…1'], ['FFJ4', 'spread ±0.6 rad']];
+  const ranges = { FFJ3: [0, 1], FFJ0: [0, 1.2], THJ5: [-0.2, 1], FFJ4: [-0.6, 0.6] };
+  plots.forEach(([name, xl], k) => {
+    const m = MAP.find(r => r[0] === name), [x0, x1] = ranges[name], [lo, hi] = m[4];
+    const ox = 20 + k * 245, w = 200, h = 150, oy = 40;
+    const ylo = Math.min(lo, -0.1), yhi = Math.max(hi, 0.1) * 1.15;
+    const X = v => ox + (v - x0) / (x1 - x0) * w, Y = v => oy + h - (v - ylo) / (yhi - ylo) * h;
+    el(s, 'rect', { x: ox, y: oy, width: w, height: h, fill: 'none', class: 'grid' });
+    [lo, hi].forEach(v => el(s, 'line', { x1: ox, x2: ox + w, y1: Y(v), y2: Y(v), class: 'ln dash', 'stroke-opacity': .6 }));
+    const pts = []; for (let i = 0; i <= 60; i++) { const v = x0 + (x1 - x0) * i / 60; pts.push([X(v), Y(Math.max(lo, Math.min(hi, m[2] * v + m[3])))]); }
+    poly(s, pts, 'rob');
+    txt(s, ox, 28, `${name} = clip(${m[2]}·s${m[3] ? (m[3] > 0 ? '+' : '') + m[3] : ''})`, 't');
+    txt(s, ox + w, Y(hi) - 5, 'limit ' + hi, 'f', 'end');
+    txt(s, ox, oy + h + 18, xl, 'f');
+  });
+  txt(s, 20, 250, 'flat segments = the joint limit: the hand keeps moving, the robot does not', 'a');
+})();
+
+/* ---------- 07 physics ---------- */
+(() => {
+  const s = document.getElementById('phys'); const m = arrowDefs(s);
+  const box = (x, y, w, h, title, sub, cls = 'box') => { el(s, 'rect', { x, y, width: w, height: h, rx: 3, class: cls }); txt(s, x + 12, y + 26, title, 'h'); sub.forEach((t, i) => txt(s, x + 12, y + 48 + i * 17, t)); };
+  const ar = (d) => el(s, 'path', { d, class: 'lna', 'marker-end': m });
+  box(10, 40, 150, 90, 'target u', ['from the map', 'once per frame']);
+  box(195, 40, 150, 90, 'EMA', ['0.1·old + 0.9·new', 'removes jitter']);
+  box(380, 40, 170, 90, 'servo', ['τ = kp·(u − q)', 'capped at ±F'], 'boxa');
+  box(585, 40, 175, 90, 'joint', ['inertia + armature', 'damping 0.05'], 'box');
+  box(795, 40, 190, 90, 'angle q', ['→ robot pose', '→ calibration loss']);
+  ar('M160 85H193'); ar('M345 85H378'); ar('M550 85H583'); ar('M760 85H793');
+  el(s, 'path', { d: 'M880 130V165H465V132', class: 'ln', 'marker-end': m }); txt(s, 685, 182, 'feedback: q measured every 2 ms', 'f');
+  box(585, 215, 175, 90, 'contact', ['finger meets ball', 'solver: elliptic cones'], 'box');
+  box(795, 215, 190, 90, 'touch sensor', ['Σ normal force', 'in site volume (N)'], 'boxa');
+  ar('M672 132V213'); ar('M760 260H793');
+  // timeline
+  txt(s, 10, 222, 'one camera frame ≈ 33 ms', 'h');
+  for (let i = 0; i < 16; i++) el(s, 'rect', { x: 10 + i * 34, y: 240, width: 30, height: 22, rx: 2, fill: i % 2 ? '#3D1F45' : '#5E2D6B' });
+  txt(s, 10, 285, '16 physics steps × 2 ms; targets are constant inside a frame', 'f');
+  txt(s, 10, 303, 'coupled finger: one J0 motor pulls q₂ + q₁ through a fixed tendon', 'f');
+})();
+</script>
+</body>
+</html>
