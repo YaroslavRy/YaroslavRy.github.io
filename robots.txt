@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /portfolio-rebuild/
+Disallow: /portfolio-rebuild%202/
+Disallow: /tests/
+Disallow: /data/
+
+Sitemap: https://yaroslavry.github.io/sitemap.xml
