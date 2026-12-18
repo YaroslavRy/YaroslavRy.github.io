@@ -19,7 +19,18 @@
 .project-head .lede { max-width: 68ch; color: var(--text-muted); }
 .links { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: var(--space-2); }
 
-.hero { margin: var(--space-3) auto var(--space-2); }
+.hero { margin: var(--space-3) 0 var(--space-2); }
+/* side contents: follows the reader */
+main.with-toc { display: grid; grid-template-columns: 160px minmax(0, 1fr); column-gap: var(--space-4); align-items: start; }
+main.with-toc > .toc { grid-column: 1; grid-row: 1 / span 200; position: sticky; top: 90px; }
+main.with-toc > :not(.toc) { grid-column: 2; min-width: 0; }
+.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.74rem; }
+.toc a { display: block; padding: 0.3rem 0 0.3rem 0.8rem; margin-left: -1px; border-left: 2px solid transparent; color: var(--text-faint); text-decoration: none; }
+.toc a:hover { color: var(--text); }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+@media (max-width: 960px) { main.with-toc { display: block; } .toc { display: none; } }
+.toc .toc-ext { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.links .btn { display: inline-flex; align-items: center; gap: 0.5rem; }
 .yt { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg-deep); }
 .yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .hero video, figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-deep); }
@@ -66,15 +77,23 @@ figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6
   <h1>Shadow Hand Teleoperation</h1>
   <p class="lede">A webcam drives a simulated Shadow Dexterous Hand. Your hand pose is tracked, retargeted to the robot's 24 joints (20 actuators, wrist included) and simulated in MuJoCo. Tactile sensors report what the fingers touch, and a self-calibration loop learns to correct the retargeting.</p>
   <div class="links">
-    <a class="btn" href="https://github.com/YaroslavRy/shadow-hand" target="_blank" rel="noopener">Code on GitHub</a>
-    <a class="btn" href="https://huggingface.co/spaces/ErickCrick/ShadowHandTeleop" target="_blank" rel="noopener">Try it on Hugging Face</a>
-    <a class="btn" href="how-it-works.html">How it works: math &amp; physics</a>
+    <a class="btn" href="https://github.com/YaroslavRy/shadow-hand" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code on GitHub</a>
+    <a class="btn" href="https://huggingface.co/spaces/ErickCrick/ShadowHandTeleop" target="_blank" rel="noopener"><span aria-hidden="true" style="font-size:1rem;line-height:1">🤗</span>Try it on Hugging Face</a>
+    <a class="btn" href="how-it-works.html"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3" cy="3" r="1.8"/><circle cx="13" cy="8" r="1.8"/><circle cx="3" cy="13" r="1.8"/><path d="M4.7 3.6L11.3 7.2M4.7 12.4L11.3 8.8M3 4.8v6.4"/></svg>How it works: math &amp; physics</a>
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap with-toc">
+<nav class="toc" aria-label="Contents"><ol>
+  <li><a href="#live">live prototype</a></li>
+  <li><a href="#replay">full pipeline</a></li>
+  <li><a href="#what">what it does</a></li>
+  <li><a href="#tactile">tactile sensing</a></li>
+  <li><a href="#calibration">self-calibration</a></li>
+  <li class="toc-ext"><a href="how-it-works.html">how it works →</a></li>
+</ol></nav>
 
-  <figure class="hero">
+  <figure class="hero" id="live">
     <div class="yt">
       <iframe src="https://www.youtube-nocookie.com/embed/Va3_z57CZOg?rel=0" title="Shadow dexterous robotic hand, MuJoCo, pose estimation prototype"
               loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -83,13 +102,13 @@ figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6
     <figcaption>The live prototype: webcam hand tracking (left) driving the simulated Shadow Hand in MuJoCo, with the actuator targets on the right. <a href="https://youtu.be/Va3_z57CZOg" target="_blank" rel="noopener">Watch on YouTube</a></figcaption>
   </figure>
 
-  <figure class="hero">
+  <figure class="hero" id="replay">
     <video src="media/shadow-hand-demo.mp4" poster="media/poster.jpg" autoplay muted loop playsinline controls preload="metadata"
            aria-label="The simulated robot hand follows a recorded human hand, touches a hanging ball, and the tactile and calibration dashboards update"></video>
     <figcaption>A recorded hand session replayed through the full pipeline. Left: the robot in MuJoCo, touching a hanging ball. Right, top: the tactile dashboard, with 13 contact channels on fingertips, finger pads and palm. Right, bottom: self-calibration, with your skeleton (white) against the robot's (magenta), the pose loss, and every gain and bias it tunes.</figcaption>
   </figure>
 
-  <section class="block">
+  <section class="block" id="what">
     <h2>What it does</h2>
     <div class="pipeline" aria-label="Pipeline">
       <span>webcam</span><i>→</i><span>MediaPipe: 21 keypoints</span><i>→</i><span>retargeting: joint angles</span><i>→</i><span>MuJoCo Shadow Hand</span><i>→</i><span>tactile sensors</span>
@@ -104,7 +123,7 @@ figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6
     <p><a href="how-it-works.html">How it works →</a> covers the geometry of each signal, how the 13 signals map to the 20 motors, and the physics from servo torque to touch force, in seven schemes.</p>
   </section>
 
-  <section class="block">
+  <section class="block" id="tactile">
     <h2>Tactile sensing</h2>
     <div class="two">
       <div>
@@ -118,7 +137,7 @@ figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6
     </div>
   </section>
 
-  <section class="block">
+  <section class="block" id="calibration">
     <h2>Self-calibration <span class="wip">work in progress</span></h2>
     <p>Every hand is different, and a fixed mapping from your hand to the robot's never fits exactly. The system closes a second loop: it measures the robot's pose the same way it measures yours, compares the two, and tunes the retargeting while you hold still.</p>
     <figure>
@@ -147,5 +166,18 @@ figcaption { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6
   </div>
 </footer>
 
+<script>
+/* side contents: highlight the section being read (same as the Fourier–Mellin page) */
+const tocLinks = {};
+document.querySelectorAll('.toc a[href^="#"]').forEach(a => { tocLinks[a.getAttribute('href').slice(1)] = a; });
+const tocIO = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    document.querySelectorAll('.toc a').forEach(a => a.classList.remove('on'));
+    if (tocLinks[e.target.id]) tocLinks[e.target.id].classList.add('on');
+  });
+}, { rootMargin: '-30% 0px -60% 0px' });
+document.querySelectorAll('main.with-toc > [id]').forEach(sec => tocIO.observe(sec));
+</script>
 </body>
 </html>

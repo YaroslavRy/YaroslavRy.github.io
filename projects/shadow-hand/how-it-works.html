@@ -12,6 +12,16 @@
 <style>
 .project-head { padding-top: var(--space-3); }
 .project-head .lede { max-width: 70ch; color: var(--text-muted); }
+/* side contents: follows the reader */
+main.with-toc { display: grid; grid-template-columns: 160px minmax(0, 1fr); column-gap: var(--space-4); align-items: start; }
+main.with-toc > .toc { grid-column: 1; grid-row: 1 / span 200; position: sticky; top: 90px; }
+main.with-toc > :not(.toc) { grid-column: 2; min-width: 0; }
+.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.74rem; }
+.toc a { display: block; padding: 0.3rem 0 0.3rem 0.8rem; margin-left: -1px; border-left: 2px solid transparent; color: var(--text-faint); text-decoration: none; }
+.toc a:hover { color: var(--text); }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+@media (max-width: 960px) { main.with-toc { display: block; } .toc { display: none; } }
+.toc .toc-ext { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
 .block { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 .block h2 { font-size: clamp(1.1rem, 2vw, 1.35rem); margin-bottom: var(--space-1); }
 .block h2 small { font-family: var(--font-mono); font-size: .7rem; color: var(--text-faint); letter-spacing: .1em; margin-right: .6rem; }
@@ -53,10 +63,21 @@ svg .dash { stroke-dasharray: 5 4; }
   <p class="lede">From a webcam frame to robot joint torques and touch forces, in seven schemes. Every number here is taken from the code: <code>model.py</code>, <code>settings.py</code> and the MuJoCo model.</p>
 </header>
 
-<main class="wrap">
+<main class="wrap with-toc">
+<nav class="toc" aria-label="Contents"><ol>
+  <li><a href="#s1">01 · pipeline</a></li>
+  <li><a href="#s2">02 · two skeletons</a></li>
+  <li><a href="#s3">03 · curl</a></li>
+  <li><a href="#s4">04 · spread</a></li>
+  <li><a href="#s5">05 · thumb</a></li>
+  <li><a href="#s6">06 · signal map</a></li>
+  <li><a href="#s7">07 · physics</a></li>
+  <li><a href="#s8">08 · calibration</a></li>
+  <li class="toc-ext"><a href="index.html">← project page</a></li>
+</ol></nav>
 
 <!-- ======================================================= 1 -->
-<section class="block">
+<section class="block" id="s1">
   <h2><small>01</small>The whole pipeline, one frame</h2>
   <p>A single camera frame passes through four transformations. Each one changes what the numbers mean: <strong>pixels → points → signals → angles → torques</strong>. Touch flows back out of the physics.</p>
   <div class="fig"><svg viewBox="0 0 1000 300">
@@ -81,7 +102,7 @@ svg .dash { stroke-dasharray: 5 4; }
 </section>
 
 <!-- ======================================================= 2 -->
-<section class="block">
+<section class="block" id="s2">
   <h2><small>02</small>Two skeletons: 21 points vs. 24 joints</h2>
   <p>MediaPipe gives <strong>positions</strong>: 21 points, with no angles. The robot is defined by <strong>angles</strong>: 24 joints driven by 20 motors. Retargeting bridges the two. The hand is a right hand seen from the back, as in the mirrored camera preview, so the thumb is on the left.</p>
   <div class="fig"><svg viewBox="0 0 1000 460" id="skel"></svg></div>
@@ -94,7 +115,7 @@ svg .dash { stroke-dasharray: 5 4; }
 </section>
 
 <!-- ======================================================= 3 -->
-<section class="block">
+<section class="block" id="s3">
   <h2><small>03</small>Curl: chord against path</h2>
   <p>How bent is a finger? Compare the <strong>straight-line distance</strong> from knuckle to tip (the chord) with the <strong>length along the bones</strong> (the path). A straight finger has chord = path. Bending shortens the chord, but bones don't stretch, so the path stays the same. The ratio doesn't depend on hand size or distance from the camera.</p>
   <div class="eq">curl = clip( 2 · (1 − |tip − mcp| / (|pip − mcp| + |dip − pip| + |tip − dip|)), 0, 1 )</div>
@@ -103,7 +124,7 @@ svg .dash { stroke-dasharray: 5 4; }
 </section>
 
 <!-- ======================================================= 4 -->
-<section class="block">
+<section class="block" id="s4">
   <h2><small>04</small>Spread: a signed angle in the image plane</h2>
   <p>Spread is the angle between a finger's first bone and the middle finger's first bone, measured in the image plane (x, y; depth is dropped because MediaPipe's z is noisy). The angle is <strong>signed</strong>, so the robot can tell a finger fanning outward from one crossing inward.</p>
   <div class="eq">spread = atan2( v_mid × v_finger , v_mid · v_finger )      v = MCP → PIP, 2D
@@ -113,7 +134,7 @@ index: sign flipped (it sits on the other side of middle) · middle: not driven,
 </section>
 
 <!-- ======================================================= 5 -->
-<section class="block">
+<section class="block" id="s5">
   <h2><small>05</small>Thumb: one distance and three angles</h2>
   <p>The thumb moves in 3D more than any finger, so it gets four signals:</p>
   <div class="eq">oppose    = 1 − |thumb tip(4) − pinky MCP(17)| / (1.5 · palm width |5 − 17|)   → THJ5 = clip(4.0·s − 0.5, ±1.05)
@@ -124,7 +145,7 @@ tip bend  = ∠( bone 2→3 , bone 3→4 )                                      
 </section>
 
 <!-- ======================================================= 6 -->
-<section class="block">
+<section class="block" id="s6">
   <h2><small>06</small>From 13 signals to 20 motors</h2>
   <p>Each motor listens to exactly one signal through a straight line, cut off at the joint's limits:</p>
   <div class="eq">target = clip( gain · signal + offset , joint limits )</div>
@@ -134,7 +155,7 @@ tip bend  = ∠( bone 2→3 , bone 3→4 )                                      
 </section>
 
 <!-- ======================================================= 7 -->
-<section class="block">
+<section class="block" id="s7">
   <h2><small>07</small>Physics: a target angle becomes torque, motion and touch</h2>
   <p>Each motor is a <strong>position servo</strong>: a spring that pulls the joint toward its target. Its strength is capped, so a finger pressing on the ball stalls instead of passing through it. MuJoCo integrates this 16 times per camera frame.</p>
   <div class="eq">τ = clip( kp · (u − q), ±F )        kp = 0.4–1.5 for fingers and thumb, 8–10 for the wrist · F = 1 N·m on most finger joints
@@ -144,7 +165,7 @@ u_frame = 0.1·u_previous + 0.9·u_new            (EMA smoothing between camera 
   <p>A <strong>touch sensor</strong> is an invisible ellipsoid (a "site") on a fingertip, finger pad or palm. It reports the sum of the normal contact forces inside its volume, in newtons. There are 13: 5 tips, 5 pads and 3 palm zones. The ball hangs on a thread with two hinges, so it swings like a pendulum when touched.</p>
 </section>
 
-<section class="block">
+<section class="block" id="s8">
   <h2><small>08</small>Where self-calibration plugs in</h2>
   <p>Calibration doesn't touch the physics or the map. It inserts one correction per signal, <strong>s′ = g·s + b</strong>, just before scheme 06. A spring–damper controller tunes g and b from the pose loss. See the <a href="index.html">project page</a> for the loop diagram and the results.</p>
 </section>
@@ -152,6 +173,19 @@ u_frame = 0.1·u_previous + 0.9·u_new            (EMA smoothing between camera 
 <p class="project-foot" style="font-family:var(--font-mono);font-size:.75rem;color:var(--text-faint);padding:var(--space-3) 0 var(--space-4)">Source: <a href="https://github.com/YaroslavRy/shadow-hand">github.com/YaroslavRy/shadow-hand</a> · shadow_hand/model.py, settings.py, space_assets/shadow_hand/right_hand.xml</p>
 </main>
 
+<script>
+/* side contents: highlight the section being read (same as the Fourier–Mellin page) */
+const tocLinks = {};
+document.querySelectorAll('.toc a[href^="#"]').forEach(a => { tocLinks[a.getAttribute('href').slice(1)] = a; });
+const tocIO = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    document.querySelectorAll('.toc a').forEach(a => a.classList.remove('on'));
+    if (tocLinks[e.target.id]) tocLinks[e.target.id].classList.add('on');
+  });
+}, { rootMargin: '-30% 0px -60% 0px' });
+document.querySelectorAll('main.with-toc > [id]').forEach(sec => tocIO.observe(sec));
+</script>
 <script>
 const NS = 'http://www.w3.org/2000/svg';
 function el(svg, tag, attrs, text) {
