@@ -6,14 +6,33 @@
  "expression_dim": 383,
  "units": "metres",
  "files": [
+  "decoder.f32.gz",
   "ex_mix.f32",
+  "ex_mix.f32.gz",
   "ex_modes.i8",
+  "ex_modes.i8.gz",
   "ex_scales.f32",
+  "ex_scales.f32.gz",
   "faces.u2",
+  "faces.u2.gz",
   "id_mix.f32",
+  "id_mix.f32.gz",
   "id_modes.i8",
+  "id_modes.i8.gz",
   "id_scales.f32",
-  "template.f32"
+  "id_scales.f32.gz",
+  "labels.json",
+  "lod0_faces.u2.gz",
+  "lod0_vidx.u2.gz",
+  "lod1_faces.u2.gz",
+  "lod1_vidx.u2.gz",
+  "lod2_faces.u2.gz",
+  "lod2_vidx.u2.gz",
+  "manifest.json",
+  "names.json",
+  "presets.json",
+  "template.f32",
+  "template.f32.gz"
  ],
  "report": {
   "id": {
@@ -30,5 +49,23 @@
    "p95_mm": 0.817,
    "bytes": 3519936
   }
- }
+ },
+ "lods": [
+  {
+   "faces": 2499,
+   "vertices": 1292
+  },
+  {
+   "faces": 6998,
+   "vertices": 3562
+  },
+  {
+   "faces": 16999,
+   "vertices": 8609
+  },
+  {
+   "faces": 35324,
+   "vertices": 17821
+  }
+ ]
 }
