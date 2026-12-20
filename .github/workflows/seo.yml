@@ -4,7 +4,7 @@ name: seo
 on:
   push:
     branches: [main]
-    paths: ["**.html", "tools/seo.py", "js/analytics.js", "assets/share.jpg"]
+    paths: ["**.html", "tools/seo.py", "js/analytics.js", "assets/share.jpg", "assets/share/**"]
   workflow_dispatch:
 permissions:
   contents: write

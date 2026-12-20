@@ -27,18 +27,37 @@ SITE_NAME = "Yaroslav Ry"
 DEFAULT_IMAGE = "assets/share.jpg"  # 1200x630, used when a page has no image of its own
 
 # Pages with their own 1200x630 share image (path relative to the repo root).
+# Make new ones with tools/share_shot.mjs.
 IMAGES = {
+    "bio.html": "assets/share/bio.jpg",
+    "gallery.html": "assets/share/gallery.jpg",
+    "graph.html": "assets/share/graph.jpg",
+    "projects/glyphs/index.html": "assets/share/glyphs.jpg",
+    "projects/minefield/index.html": "assets/share/minefield.jpg",
+    "neuronJS/index.html": "assets/share/neuronJS.jpg",
+    "projects/fourier-mellin/index.html": "assets/share/fourier-mellin.jpg",
+    "projects/light-and-form/index.html": "assets/share/light-and-form.jpg",
+    "projects/flame-head/index.html": "assets/share/flame-head.jpg",
     "projects/shadow-hand/index.html": "projects/shadow-hand/media/share.jpg",
     "projects/shadow-hand/how-it-works.html": "projects/shadow-hand/media/share-how-it-works.jpg",
 }
 IMAGE_ALT = {
+    "bio.html": "Yaroslav Ryndyk's bio page: AI / machine learning engineer, career timeline and tools",
+    "gallery.html": "Gallery page with a digital portrait",
+    "graph.html": "Force-directed graph of corvie.ai articles grouped by topic",
+    "projects/glyphs/index.html": "Glyph animation: a field of random glyphs with fading trails",
+    "projects/minefield/index.html": "Minefield board beside the explanation of the convolution that counts neighbours",
+    "neuronJS/index.html": "Neural Network Playground: connected neurons on a dark background",
+    "projects/fourier-mellin/index.html": "Fourier–Mellin Transform explainer with its shape, scale and rotation controls",
+    "projects/light-and-form/index.html": "A 3D-scanned bust under a painterly two-tone light, beside the lighting panel",
+    "projects/flame-head/index.html": "FLAME 3D head on a pedestal in a room, with coloured light handles and presets",
     "projects/shadow-hand/index.html": "Simulated Shadow Hand gripping a ball beside its tactile and self-calibration dashboards",
     "projects/shadow-hand/how-it-works.html": "Interactive figure: finger chord against path gives the curl signal that drives the robot finger",
 }
 # Linked pages left out of tags and sitemap (work in progress elsewhere).
 SKIP = {"projects/gnm-head/index.html"}
 # Kept out of search engines.
-DISALLOW = ["/portfolio-rebuild/", "/portfolio-rebuild%202/", "/tests/", "/data/"]
+DISALLOW = ["/portfolio-rebuild/", "/portfolio-rebuild%202/", "/tests/", "/data/", "/tools/"]
 
 # Google Analytics: the ID and loader live in js/analytics.js; pages only include it.
 ANALYTICS_TAG = '<script src="/js/analytics.js" async></script><!-- Google Analytics, see js/analytics.js -->'

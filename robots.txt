@@ -3,5 +3,6 @@ Disallow: /portfolio-rebuild/
 Disallow: /portfolio-rebuild%202/
 Disallow: /tests/
 Disallow: /data/
+Disallow: /tools/
 
 Sitemap: https://yaroslavry.github.io/sitemap.xml
