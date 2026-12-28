@@ -17,3 +17,7 @@ Do not commit or push unless the user asks. Keep edits to files in the repo; do 
 - `projects/light-and-form/` — Light & Form viewer; compact GNM data lives in `gnm-compact/`.
 - `projects/gnm-head/` — browser GNM head (zoom, detail levels, presets, lighting).
 - `projects/shadow-hand/` — Shadow Hand teleoperation write-up; media is rendered by `python -m shadow_hand.media` in the shadow-hand repo and copied into `media/`.
+
+## Analytics
+- Google Analytics is loaded from `js/analytics.js` only. Every public page has `<script src="/js/analytics.js" async></script>` right after `<meta charset>`; add it to any new page. Do not paste inline gtag snippets into pages.
+- The script counts visits only on `yaroslavry.github.io`, so localhost checks send nothing.
