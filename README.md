@@ -89,6 +89,10 @@ in from your public blog — double check it reads the way you want.
   linked to any page. Still in git history if you want it back.
 - Design tokens live in `css/tokens.css` — the palette is derived from the
   original site's "retro palette" comment in the old `css/styles.css`.
+- Google Analytics lives in one file, `js/analytics.js` (GA4 ID, live-domain
+  check). Every page loads it right after `<meta charset>`:
+  `<script src="/js/analytics.js" async></script>`. Add that line to any new
+  page; change the ID or switch analytics off in the file only.
 
 ## Layout and controls — 2026-09-12
 
