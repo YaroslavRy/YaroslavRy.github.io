@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Share tags, sitemap.xml and robots.txt for the site, from the pages themselves.
+"""Share tags, analytics, sitemap.xml and robots.txt for the site, from the pages themselves.
 
 Pages are found by following internal links from index.html, so a new project card
 on the home page is picked up without editing this file. For each page the script
 reads <title> and <meta name="description"> and writes a block of canonical,
 Open Graph and Twitter tags between <!-- seo --> and <!-- /seo -->.
+Every page found (SKIP pages too) also gets the one-line Google Analytics include
+right after <meta charset>, if it is missing. See "Analytics" in README.md.
 
     python3 tools/seo.py           # write tags, sitemap.xml, robots.txt
     python3 tools/seo.py --check   # exit 1 if anything is missing or out of date
@@ -38,16 +40,21 @@ SKIP = {"projects/gnm-head/index.html"}
 # Kept out of search engines.
 DISALLOW = ["/portfolio-rebuild/", "/portfolio-rebuild%202/", "/tests/", "/data/"]
 
+# Google Analytics: the ID and loader live in js/analytics.js; pages only include it.
+ANALYTICS_TAG = '<script src="/js/analytics.js" async></script><!-- Google Analytics, see js/analytics.js -->'
+# Pages that must never get the analytics include (repo-relative paths).
+NO_ANALYTICS = set()
+
 TITLE_SUFFIX = re.compile(r"\s+[—–-]\s+Yaroslav (Ry|Ryndyk)$")
 BLOCK = re.compile(r"\n?<!-- seo -->.*?<!-- /seo -->\n?", re.S)
 HREF = re.compile(r'href="([^"]+)"')
 
 
-def crawl():
+def crawl(skip=SKIP):
     seen, todo = [], ["index.html"]
     while todo:
         page = todo.pop(0)
-        if page in seen or page in SKIP or not (ROOT / page).is_file():
+        if page in seen or page in skip or not (ROOT / page).is_file():
             continue
         seen.append(page)
         base = (ROOT / page).parent
@@ -110,6 +117,19 @@ def with_block(text, new):
     return text[: m.end()] + new + text[m.end():]
 
 
+def with_analytics(page, text):
+    """Insert the analytics include after <meta charset> (or <head>) if it is missing."""
+    if page in NO_ANALYTICS or "/js/analytics.js" in text:
+        return text, None
+    if "googletagmanager.com/gtag/js" in text:
+        return text, f"{page}: has an inline gtag snippet; remove it, js/analytics.js replaces it"
+    m = re.search(r"<meta charset[^>]*>[ \t]*\n?", text, re.I) or re.search(r"<head(\s[^>]*)?>[ \t]*\n?", text, re.I)
+    if not m:
+        return text, f"{page}: no <head> to put the analytics include in"
+    sep = "" if m.group(0).endswith("\n") else "\n"
+    return text[:m.end()] + sep + ANALYTICS_TAG + "\n" + text[m.end():], None
+
+
 def lastmod(page):
     out = subprocess.run(["git", "log", "-1", "--format=%cs", "--", page],
                          cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -135,13 +155,19 @@ def main():
     args = ap.parse_args()
 
     pages, errors, changed = crawl(), [], []
-    for p in pages:
+    all_pages = crawl(skip=set())  # analytics: every linked page, SKIP ones included
+    for p in all_pages:
         text = (ROOT / p).read_text()
-        new, err = block(p, text)
+        out = text
+        if p in pages:
+            new, err = block(p, text)
+            if err:
+                errors.append(err)
+            else:
+                out = with_block(out, new)
+        out, err = with_analytics(p, out)
         if err:
             errors.append(err)
-            continue
-        out = with_block(text, new)
         if out != text:
             changed.append(p)
             if not args.check:
@@ -157,6 +183,7 @@ def main():
             errors.append(f"missing share image {img}")
 
     print(f"{len(pages)} pages: " + ", ".join(pages))
+    print(f"analytics checked on {len(all_pages)} linked pages (unlinked pages are not seen)")
     if changed:
         print(("out of date: " if args.check else "updated: ") + ", ".join(changed))
     for e in errors:

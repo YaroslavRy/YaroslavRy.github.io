@@ -19,5 +19,6 @@ Do not commit or push unless the user asks. Keep edits to files in the repo; do 
 - `projects/shadow-hand/` — Shadow Hand teleoperation write-up; media is rendered by `python -m shadow_hand.media` in the shadow-hand repo and copied into `media/`.
 
 ## Analytics
-- Google Analytics is loaded from `js/analytics.js` only. Every public page has `<script src="/js/analytics.js" async></script>` right after `<meta charset>`; add it to any new page. Do not paste inline gtag snippets into pages.
+- Google Analytics is loaded from `js/analytics.js` only. Every public page has `<script src="/js/analytics.js" async></script>` right after `<meta charset>`. Do not paste inline gtag snippets into pages.
+- `tools/seo.py` (run by `.github/workflows/seo.yml` on push to `main`) adds the line to every page linked from `index.html`. Pages nothing links to are not found: add the line to those by hand. Details: "Analytics" in README.md.
 - The script counts visits only on `yaroslavry.github.io`, so localhost checks send nothing.
