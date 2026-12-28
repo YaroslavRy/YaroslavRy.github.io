@@ -89,10 +89,49 @@ in from your public blog — double check it reads the way you want.
   linked to any page. Still in git history if you want it back.
 - Design tokens live in `css/tokens.css` — the palette is derived from the
   original site's "retro palette" comment in the old `css/styles.css`.
-- Google Analytics lives in one file, `js/analytics.js` (GA4 ID, live-domain
-  check). Every page loads it right after `<meta charset>`:
-  `<script src="/js/analytics.js" async></script>`. Add that line to any new
-  page; change the ID or switch analytics off in the file only.
+- Google Analytics: see the "Analytics" section below.
+
+## Analytics
+
+### How it works
+- **One file holds everything:** `js/analytics.js` has the Google Analytics 4
+  ID (`G-129QRHXWWJ`) and loads Google's `gtag.js`. Change the ID, or switch
+  analytics off for the whole site, in this file only.
+- **Each page includes it with one line**, right after `<meta charset>`:
+  `<script src="/js/analytics.js" async></script>`
+- **Only the live site is counted.** The script does nothing unless the page
+  is served from `yaroslavry.github.io`, so localhost and `file://` testing
+  never show up in the reports.
+- **New pages get the line automatically.** On every push to `main` that
+  touches an HTML file, the GitHub Action `.github/workflows/seo.yml` runs
+  `tools/seo.py`. The script starts at `index.html`, follows every internal
+  link, and adds the line to any page it finds without it. The bot then
+  commits the change ("Update share tags, analytics include and sitemap"),
+  and GitHub Pages rebuilds.
+- **Run it yourself** with `python3 tools/seo.py`, or check without changing
+  anything with `python3 tools/seo.py --check`.
+
+### How it does not work
+- **Unlinked pages are not found.** The script only sees pages reachable by
+  plain `href` links from `index.html`. A page nothing links to, or one linked
+  only from JavaScript, gets no line automatically. Right now that applies to
+  `projects/gnm-head/` and `projects/bouncing-balls/` (both have the line,
+  added by hand) and `neuronJS/test.html` (no analytics). Add the line by hand
+  to pages like these.
+- **Only on `main`.** Pages on other branches, and pull requests, get the line
+  only after they are merged and the Action has run. Until the bot's commit
+  lands, a brand-new page is live for a minute or two without analytics.
+- **An old pasted-in Google snippet stops the run.** If a page already has an
+  inline `googletagmanager.com/gtag/js` snippet, the script reports an error
+  instead of adding a second tag. The Action then fails, and nothing is
+  committed for any page, until that snippet is removed.
+- **Other errors stop it too.** A linked page without `<title>` or
+  `<meta name="description">` fails the share-tag step and blocks the commit
+  the same way. GitHub emails you when the Action fails.
+- **It never removes the line.** Deleting it by hand, or opting a page out,
+  needs `NO_ANALYTICS` in `tools/seo.py`; otherwise the next run adds it back.
+- **No cookie banner.** Google Analytics sets cookies. Visitors in the EU
+  strictly need to be asked first; the site does not do that.
 
 ## Layout and controls — 2026-09-12
 

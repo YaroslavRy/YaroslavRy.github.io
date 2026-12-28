@@ -1,10 +1,10 @@
-# Keeps share tags, sitemap.xml and robots.txt in step with the pages.
+# Keeps share tags, the analytics include, sitemap.xml and robots.txt in step with the pages.
 # Runs tools/seo.py on every push to main and commits the result if it changed.
 name: seo
 on:
   push:
     branches: [main]
-    paths: ["**.html", "tools/seo.py", "assets/share.jpg"]
+    paths: ["**.html", "tools/seo.py", "js/analytics.js", "assets/share.jpg"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,6 +22,6 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A
-            git commit -m "Update share tags and sitemap"
+            git commit -m "Update share tags, analytics include and sitemap"
             git push
           fi
