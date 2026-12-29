@@ -1,21 +1,19 @@
 # HANDOFF — yaroslavry.github.io
 
-Updated 2026-12-28. Branch: `gallery-redesign` (from `main` at `718c12c`), not pushed.
+Updated 2026-12-29. Branch: `gallery-zoom-levels` (from `main` at `2ed5e86`), merged to `main` via PR.
 
 ## Now
-- Nothing running in the background. Local server on port 8000 (`python3 -m http.server 8000`, repo root) may still be up.
-- Just finished, committed locally on `gallery-redesign`, not pushed:
-  1. Analytics automation: `tools/seo.py` adds `<script src="/js/analytics.js" async>` to every page linked from `index.html`; workflow `.github/workflows/seo.yml` runs it on push to `main`. Write-up: README "Analytics".
-  2. Gallery redesign: framed exhibit layout, label (No., title, description slot, size, soundtrack), YouTube music bar, full-screen zoom view (fit / 1:1 / wheel / drag / pinch / keys), JPEG web copy + lossless PNG in zoom.
+- Nothing running in the background. Local server on port 8000 may still be up.
+- Live on `main`: analytics automation (PR #4), gallery redesign (PR #4), gallery zoom levels (this PR).
+- Gallery zoom levels: tile grid → 2 per row → 1 per row (pinch, ⌘/Ctrl + scroll, + / −, buttons). Label order: name / info / description / soundtrack. Empty info/description hidden live, dashed on localhost. Music pauses when leaving level 1.
 
 ## Next
-1. Wait for the user's yes, then: `git push -u origin gallery-redesign`, `gh pr create --base main`, `gh pr merge --merge`, watch Pages build (`gh api repos/YaroslavRy/YaroslavRy.github.io/pages/builds/latest`).
-2. After merge: check https://yaroslavry.github.io/gallery.html on desktop and phone; GA Realtime shows visits.
-3. When the user sends it: put the description into `<p class="piece__desc">` in `gallery.html`.
-4. When the user sends the time of "who could deny you were the one who…": set `t=…s` on the YouTube link in `gallery.html` (bar `data-start` stays 0; long jumps stall on this upload).
+1. Check https://yaroslavry.github.io/gallery.html on a real iPhone (pinch, Safari gesture events not tested).
+2. When the user sends them: fill `<p class="piece__info">` and `<p class="piece__desc">` in `gallery.html`.
+3. When the user sends the time of "who could deny you were the one who…": set `t=…s` on the YouTube link (bar `data-start` stays 0; long jumps stall on this upload).
+4. With more pieces: consider `data-level="grid"` as the start level.
 
 ## Waiting for the user
-- Push + PR + merge of `gallery-redesign` (asked 2026-12-28, no answer yet).
 - Artwork description text.
 - Start time of the lyric line for the YouTube link.
 - `flame-head-viewer` commit `8bfe3a1` (GNM head update) is not on `main`; user has not asked for a PR.

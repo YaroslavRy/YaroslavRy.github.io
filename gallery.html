@@ -59,13 +59,36 @@
       3. Copy one <article class="piece"> block below and change:
            - href (the original PNG) and data-title
            - img src (the JPEG), width/height (the real pixel size), alt
-           - number, title, description, size line
+           - name, info, description
            - the soundtrack block (delete it if the piece has no music)
+      Empty info/description stay hidden on the live site; on localhost they
+      show as dashed boxes so you can see what is left to fill in.
       The page shows the JPEG; the zoom view loads the PNG for full, lossless detail.
-      Every second piece puts its label on the left automatically.
+
+      ZOOM LEVELS: data-level on .gallery sets the starting level:
+      "grid" (many square tiles), "2" (two per row), "1" (one per row with the label).
+      Visitors change it with pinch, Ctrl/Cmd + scroll, + / - or the buttons.
     -->
 
-    <div class="exhibit">
+    <div class="gallery-bar">
+      <div class="zoom-seg" role="group" aria-label="Gallery size">
+        <button type="button" data-level="grid" aria-pressed="false" title="Many tiles">
+          <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h4v4H1zM7 1h4v4H7zM13 1h4v4h-4zM1 7h4v4H1zM7 7h4v4H7zM13 7h4v4h-4zM1 13h4v4H1zM7 13h4v4H7zM13 13h4v4h-4z"/></svg>
+          <span class="visually-hidden">Many tiles</span>
+        </button>
+        <button type="button" data-level="2" aria-pressed="false" title="Two per row">
+          <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg>
+          <span class="visually-hidden">Two per row</span>
+        </button>
+        <button type="button" data-level="1" aria-pressed="true" title="One per row">
+          <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 1h14v16H2z"/></svg>
+          <span class="visually-hidden">One per row</span>
+        </button>
+      </div>
+      <span class="zoom-hint">pinch, ⌘/Ctrl + scroll, or + / − to change the size</span>
+    </div>
+
+    <div class="gallery" data-level="1">
 
       <article class="piece" id="she-is-a-journey">
         <div class="piece__art">
@@ -76,12 +99,12 @@
           </a>
         </div>
         <div class="piece__label">
-          <div class="piece__no">No. 01</div>
           <h2 class="piece__title">A journey of her</h2>
-          <!-- Description: write it between the tags; the paragraph stays hidden while empty. -->
+          <!-- Info: year, medium, size… (one line). Hidden while empty. -->
+          <p class="piece__info"></p>
+          <!-- Description: hidden while empty. -->
           <p class="piece__desc"></p>
-          <p class="piece__meta">1640 × 2360 px · lossless original in the zoom view</p>
-
+          <!-- Soundtrack: delete this whole block if the piece has no music. -->
           <div class="piece__sound">
             <div class="piece__sound-head">
               <span class="label">Soundtrack</span>

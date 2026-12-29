@@ -1,4 +1,112 @@
-/* Gallery page: the thin YouTube music bar and the full-size zoom view. */
+/* Gallery page: zoom levels (many tiles -> 2 -> 1), the thin YouTube music bar
+   and the full-size zoom view. */
+
+/* Off the live site, show empty info/description slots as dashed boxes. */
+if (location.hostname !== 'yaroslavry.github.io') document.documentElement.classList.add('show-empty');
+
+/* ---------- Zoom levels, like a phone's photo grid ----------
+   Pinch (touch or trackpad), Ctrl/Cmd + scroll, + / - keys or the buttons step
+   between "grid" (many tiles), "2" and "1". The piece under the pointer stays in
+   place, and View Transitions animate the change where the browser has them. */
+(function () {
+  const gallery = document.querySelector('.gallery');
+  if (!gallery) return;
+  const LEVELS = ['grid', '2', '1']; // zoomed out -> zoomed in
+  const buttons = [...document.querySelectorAll('.zoom-seg [data-level]')];
+  const pieces = [...gallery.querySelectorAll('.piece')];
+  pieces.forEach((p, i) => { p.style.viewTransitionName = 'piece-' + i; });
+
+  const render = l => {
+    gallery.dataset.level = l;
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.level === l)));
+  };
+  const saved = sessionStorage.getItem('galleryLevel');
+  render(LEVELS.includes(saved) ? saved : (gallery.dataset.level || '1'));
+
+  function pieceAt(cx, cy) {
+    const hit = document.elementFromPoint(cx, cy);
+    const el = hit && hit.closest('.piece');
+    if (el && gallery.contains(el)) return el;
+    return pieces.find(p => p.getBoundingClientRect().bottom > 80) || pieces[0];
+  }
+  let lastStep = 0;
+  function setLevel(l, cx = innerWidth / 2, cy = innerHeight / 2) {
+    if (!LEVELS.includes(l) || l === gallery.dataset.level) return;
+    lastStep = performance.now();
+    const anchor = pieceAt(cx, cy);
+    const before = anchor ? anchor.getBoundingClientRect().top : 0;
+    const change = () => {
+      render(l);
+      if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+    };
+    if (l !== '1') document.dispatchEvent(new CustomEvent('gallery:leave-detail'));
+    sessionStorage.setItem('galleryLevel', l);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !still) {
+      // a fast pinch can start a new transition before the last one ends; that one is
+      // skipped, which rejects its promises: expected, so keep it out of the console
+      const vt = document.startViewTransition(change);
+      vt.ready.catch(() => {});
+      vt.finished.catch(() => {});
+    } else change();
+  }
+  const index = () => LEVELS.indexOf(gallery.dataset.level);
+  const clampIdx = i => Math.max(0, Math.min(LEVELS.length - 1, i));
+  const step = (dir, cx, cy) => setLevel(LEVELS[clampIdx(index() + dir)], cx, cy);
+  // a pinch moves one level per x1.45 of finger spread, counted from where it started
+  const PINCH_STEP = Math.log(1.45);
+  const pinchTo = (startIdx, scale, cx, cy) =>
+    setLevel(LEVELS[clampIdx(startIdx + Math.trunc(Math.log(scale) / PINCH_STEP))], cx, cy);
+
+  buttons.forEach(b => b.addEventListener('click', () => setLevel(b.dataset.level)));
+
+  // Ctrl/Cmd + wheel; Chrome and Firefox also report trackpad pinch this way
+  let acc = 0;
+  gallery.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    acc += e.deltaY;
+    // trackpads send many small events: at most one level per 350 ms
+    if (Math.abs(acc) > 40 && performance.now() - lastStep > 350) { step(acc < 0 ? 1 : -1, e.clientX, e.clientY); acc = 0; }
+  }, { passive: false });
+
+  // Safari: trackpad and touch pinch arrive as gesture events
+  let gStart = 0, touchPinch = false;
+  gallery.addEventListener('gesturestart', e => { e.preventDefault(); gStart = index(); });
+  gallery.addEventListener('gesturechange', e => {
+    e.preventDefault();
+    if (!touchPinch) pinchTo(gStart, e.scale, e.clientX, e.clientY); // touch pinch is handled below
+  });
+
+  // touch pinch with pointer events
+  const pts = new Map();
+  let base = 0, pStart = 0;
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  const mid = () => { const [a, b] = [...pts.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  gallery.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { base = dist(); pStart = index(); touchPinch = true; }
+  });
+  gallery.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size !== 2 || !base) return;
+    const [cx, cy] = mid();
+    pinchTo(pStart, dist() / base, cx, cy);
+  });
+  const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) { base = 0; touchPinch = false; } };
+  gallery.addEventListener('pointerup', lift);
+  gallery.addEventListener('pointercancel', lift);
+
+  // + / - keys (not while the zoom view is open or while typing)
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.key === '+' || e.key === '=') step(1);
+    else if (e.key === '-') step(-1);
+  });
+})();
 
 /* ---------- Thin music bar: our own controls driving a small YouTube player (IFrame API) ---------- */
 (function () {
@@ -58,6 +166,12 @@
             '&t=' + Math.floor(start) + 's" target="_blank" rel="noopener">play on YouTube ↗</a>';
         }
       }
+    });
+
+    // the bar is hidden outside the 1-per-row level: pause rather than play unseen
+    document.addEventListener('gallery:leave-detail', () => {
+      const st = player.getPlayerState && player.getPlayerState();
+      if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) player.pauseVideo();
     });
 
     btn.addEventListener('click', () => {
